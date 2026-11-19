@@ -1,0 +1,21 @@
+{
+  "name": "sleep-mode-setup",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "description": "Установщик Sleep Mode Launcher",
+  "author": "Sleep Mode",
+  "build": {
+    "appId": "app.sleepmode.setup",
+    "productName": "Sleep Mode Setup",
+    "electronVersion": "33.4.11",
+    "electronDist": "../node_modules/electron/dist",
+    "directories": { "output": "dist" },
+    "asar": true,
+    "files": ["main.js", "preload.js", "ui/**", "package.json"],
+    "extraResources": [{ "from": "payload.zip", "to": "payload.zip" }, { "from": "payload.json", "to": "payload.json" }],
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "ui/icon.ico", "artifactName": "Sleep-Mode-Setup.${ext}", "requestedExecutionLevel": "asInvoker" },
+    "portable": { "artifactName": "Sleep-Mode-Setup.exe" },
+    "compression": "maximum"
+  }
+}

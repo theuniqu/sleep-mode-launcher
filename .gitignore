@@ -1,0 +1,17 @@
+node_modules/
+dist/
+installer/dist/
+installer/node_modules/
+# генерируется tools/build-setup.js
+installer/payload.zip
+installer/payload.json
+installer/ui/fonts/
+installer/ui/bg.jpg
+installer/ui/logo.png
+installer/ui/icon.ico
+tools/render/node_modules/
+tools/render/*.png
+assets/_oldwp/
+assets/wallpapers-sheet.png
+discord-app-icon.png
+*.log

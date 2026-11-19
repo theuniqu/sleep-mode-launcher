@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#3A3F9E"/>
+      <stop offset="0.5" stop-color="#171A44"/>
+      <stop offset="1" stop-color="#08081A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.44" r="0.42">
+      <stop offset="0" stop-color="#9AA6FF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#9AA6FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#E4E7FF"/>
+      <stop offset="1" stop-color="#B7BEFA"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="crescent">
+      <rect width="1024" height="1024" fill="#000"/>
+      <circle cx="470" cy="500" r="270" fill="#fff"/>
+      <circle cx="600" cy="405" r="232" fill="#000"/>
+    </mask>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <clipPath id="sq"><rect width="1024" height="1024" rx="228"/></clipPath>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#glow)"/>
+    <!-- stars -->
+    <g fill="#FFFFFF">
+      <circle cx="210" cy="190" r="7" opacity="0.8"/>
+      <circle cx="300" cy="110" r="4" opacity="0.5"/>
+      <circle cx="820" cy="760" r="5" opacity="0.45"/>
+      <circle cx="160" cy="820" r="4" opacity="0.35"/>
+      <circle cx="880" cy="250" r="4" opacity="0.5"/>
+      <path d="M800 150 Q806 182 838 188 Q806 194 800 226 Q794 194 762 188 Q794 182 800 150Z" opacity="0.9"/>
+      <path d="M690 270 Q693 286 709 289 Q693 292 690 308 Q687 292 671 289 Q687 286 690 270Z" opacity="0.7"/>
+    </g>
+    <!-- moon glow + crescent -->
+    <rect width="1024" height="1024" fill="#AEB6FF" mask="url(#crescent)" filter="url(#soft)" opacity="0.55"/>
+    <rect width="1024" height="1024" fill="url(#moon)" mask="url(#crescent)"/>
+    <!-- sleeping block -->
+    <g transform="translate(628 612)">
+      <ellipse cx="0" cy="118" rx="96" ry="18" fill="#000" opacity="0.35" filter="url(#soft)"/>
+      <path d="M0 -104 L90 -52 L0 0 L-90 -52Z" fill="#F2F3FF"/>
+      <path d="M-90 -52 L0 0 L0 104 L-90 52Z" fill="#AEB5F7"/>
+      <path d="M0 0 L90 -52 L90 52 L0 104Z" fill="#7381E6"/>
+      <path d="M-90 -52 L0 0 L90 -52" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3"/>
+    </g>
+    <!-- zz -->
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M742 430 h46 l-46 46 h46" stroke-width="13" opacity="0.95"/>
+      <path d="M812 372 h30 l-30 30 h30" stroke-width="9" opacity="0.7"/>
+    </g>
+    <rect width="1024" height="1024" fill="url(#sheen)"/>
+  </g>
+</svg>
