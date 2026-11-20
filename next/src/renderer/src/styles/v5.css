@@ -148,7 +148,7 @@ select option, select optgroup { background: #151518; color: #f1f1f4; } select o
 .ncard .nv::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--kc), transparent); }
 .ncard .nv b { position: absolute; left: 16px; bottom: 10px; font-size: 50px; font-weight: 800; letter-spacing: -.05em; line-height: 1; background: linear-gradient(180deg, #eef1f7, color-mix(in srgb, var(--kc) 60%, #dfe5f0)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ncard .nt { padding: 13px 15px 14px; } .ncard h4 { font-size: 13.5px; font-weight: 600; line-height: 1.38; margin-bottom: 10px; min-height: 37px; }
-.ncard small { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; } .ncard small em { font-style: normal; color: var(--kc); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 10px; }
+.ncard small { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; } .ncard small em { font-style: normal; color: var(--kc); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 10px; }
 
 /* ---- сборки ---- */
 .grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; }
