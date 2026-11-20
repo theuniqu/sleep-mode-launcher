@@ -71,11 +71,12 @@ function skinHead(src, size = 48) {
 }
 
 // Возвращает dataURL фрагмента текстуры; для полностью прозрачного фрагмента (skipEmpty) — null.
-function faceURL(img, sx, sy, w, h, skipEmpty) {
+function faceURL(img, sx, sy, w, h, skipEmpty, shade = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: !!skipEmpty }); x.imageSmoothingEnabled = false;
   x.drawImage(img, sx, sy, w, h, 0, 0, w, h);
   if (skipEmpty) { const d = x.getImageData(0, 0, w, h).data; let any = false; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { any = true; break; } if (!any) return null; }
+  if (shade !== 1) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = shade < 1 ? `rgba(0,0,0,${(1 - shade).toFixed(3)})` : `rgba(255,255,255,${Math.min(.5, (shade - 1) * .8).toFixed(3)})`; x.fillRect(0, 0, w, h); } // тень грани запекается в текстуру (без CSS-фильтров)
   return c.toDataURL();
 }
 
@@ -100,14 +101,13 @@ function addPart(root, img, p, inflate, overlay, slim) {
   ];
   let n = 0;
   faces.forEach(([sx, sy, fw, fh, sw, sh, tr], i) => {
-    const url = faceURL(img, sx, sy, fw, fh, overlay); if (!url) return;
+    const url = faceURL(img, sx, sy, fw, fh, overlay, SHADE[i]); if (!url) return;
     const f = document.createElement('div');
     f.className = 'face';
     f.style.width = sw * U + 'px'; f.style.height = sh * U + 'px';
     f.style.left = -sw * U / 2 + 'px'; f.style.top = -sh * U / 2 + 'px';
     f.style.backgroundImage = `url(${url})`;
     f.style.transform = tr;
-    f.style.filter = `brightness(${SHADE[i]})`;
     part.appendChild(f); n++;
   });
   if (n) root.appendChild(part);
@@ -137,15 +137,22 @@ function animateModel(model, t) {
 function initSkinViewer(stage, model, dataUrl, slim) {
   let yaw = -28, pitch = -8, drag = null, auto = true, raf = 0, last = 0, paused = false;
   const apply = () => { model.style.transform = `rotateX(${pitch}deg) rotateY(${yaw}deg)`; };
-  const tick = (t) => { if (auto && !paused) { yaw += (t - last) * 0.018; apply(); } last = t; animateModel(model, t); raf = requestAnimationFrame(tick); };
+  let frameAt = 0, dirty = false;
+  const tick = (t) => {
+    if (dead) return; raf = requestAnimationFrame(tick);
+    if (dirty) { dirty = false; apply(); } // поворот мышью применяем раз в кадр, а не на каждое событие
+    if (document.hidden || !stage.isConnected || document.body.classList.contains('lowfx')) { last = t; return; } // экономный режим: модель неподвижна
+    if (t - frameAt < 33) return; frameAt = t; // не чаще ~30 кадров в секунду
+    if (auto && !paused) { yaw += (t - last) * 0.018; apply(); } last = t; animateModel(model, t);
+  };
   stage.addEventListener('pointerenter', () => { paused = true; }); stage.addEventListener('pointerleave', () => { paused = false; });
   stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; auto = false; stage.setPointerCapture(e.pointerId); });
-  stage.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * 0.6; pitch = Math.max(-40, Math.min(40, drag.pitch - (e.clientY - drag.y) * 0.4)); apply(); });
+  stage.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * 0.6; pitch = Math.max(-40, Math.min(40, drag.pitch - (e.clientY - drag.y) * 0.4)); dirty = true; });
   stage.addEventListener('pointerup', () => { drag = null; setTimeout(() => { if (!drag) auto = true; }, 2500); });
   const img = new Image();
   const set = (url, slim) => new Promise(res => { img.onload = () => { buildModel(model, normalizeSkin(img), slim === undefined ? detectSlim(img) : !!slim); res(); }; img.src = url || defaultSkin(); });
   let dead = false;
-  const onVis = () => { if (dead) return; if (document.hidden) cancelAnimationFrame(raf); else { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  const onVis = () => { last = performance.now(); };
   document.addEventListener('visibilitychange', onVis);
   const handle = { set, pose(y, p, resume) { yaw = y; pitch = p; auto = !!resume; apply(); }, destroy() { dead = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); } };
   set(dataUrl, slim).then(() => { if (dead) return; apply(); raf = requestAnimationFrame(tick); });
