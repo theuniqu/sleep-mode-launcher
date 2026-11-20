@@ -31,7 +31,7 @@ const seal = (s) => !s ? '' : safeStorage.isEncryptionAvailable() ? 'enc:' + saf
 const unseal = (s) => { if (!s) return ''; try { return s.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(s.slice(4), 'base64')) : Buffer.from(s.slice(4), 'base64').toString(); } catch { return ''; } };
 
 const DEFAULTS = {
-  theme: 'dark', wallpaper: 'night', accent: '#B6F23C', language: 'ru', username: 'Steve',
+  theme: 'dark', wallpaper: 'night', accent: '#D2A6D4', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '',
   msClientId: '', autoRam: true, hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, discordRpc: true, discordAppId: '', liveWallpaper: 'off', wallpaperVideo: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastUpdateCheck: 0, skinData: null, skinId: null, lastSeenVersion: null, themePreset: null, lastPlayed: {}, activeAccount: null
 };

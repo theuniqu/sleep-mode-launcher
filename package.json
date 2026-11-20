@@ -1,7 +1,7 @@
 {
   "name": "sleep-mode-launcher",
   "productName": "Sleep Mode Launcher",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Minimal Minecraft launcher",
   "main": "src/main/main.js",
   "scripts": {
