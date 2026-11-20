@@ -5,6 +5,7 @@ import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { SettingsPage } from './pages/SettingsPage'
 import { Placeholder } from './pages/Placeholder'
+import { ModsPage } from './pages/ModsPage'
 
 export function App() {
   return <SettingsProvider><Shell /></SettingsProvider>
@@ -20,7 +21,7 @@ function Shell() {
           {page === 'home' && <Home onNavigate={setPage} />}
           {page === 'library' && <Library />}
           {page === 'settings' && <SettingsPage />}
-          {page === 'mods' && <Placeholder title="Моды" note="Каталог Modrinth появится на следующем этапе переписывания." />}
+          {page === 'mods' && <ModsPage />}
           {page === 'shots' && <Placeholder title="Скриншоты" note="Галерея скриншотов появится на следующем этапе." />}
           {page === 'news' && <Placeholder title="Что нового" note="Журнал изменений появится на следующем этапе." />}
         </div>

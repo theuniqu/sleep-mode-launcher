@@ -2,10 +2,12 @@
 import { app, ipcMain, type BrowserWindow } from 'electron'
 import crypto from 'node:crypto'
 import os from 'node:os'
-import type { Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
+import type { Progress, Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
 import * as store from './store'
 import * as versions from './engine/versions'
 import { GameSession, gameStatus, listJava, loaderVersions } from './session'
+import * as mods from './engine/mods'
+import * as modrinth from './engine/modrinth'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
 
@@ -27,7 +29,34 @@ const accountList = (): AccountList => ({ active: store.getSettings().activeAcco
 export function registerIpc(getWindow: () => BrowserWindow | null): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void } {
   const send = <K extends EventName>(event: K, payload: IpcEvents[K]) => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload) }
   const session = new GameSession(send)
+  const guard = async <T extends object>(fn: () => Promise<T>): Promise<{ ok: true } & T | { ok: false; error: string }> => {
+    try { return { ok: true as const, ...(await fn()) } } catch (e) { return { ok: false as const, error: (e as Error).message } }
+  }
+  const instOf = (id: string): Instance => {
+    const inst = store.instances.read().find(i => i.id === id)
+    if (!inst) throw new Error('Сборка не найдена')
+    return inst
+  }
+  const validId = (id: string): string => { if (!/^[\w-]{1,64}$/.test(id)) throw new Error('Недопустимый идентификатор'); return id }
   const handlers: Handlers = {
+    'mods:search': (q) => guard(() => modrinth.search({ ...q, type: q.type && ['modpack', 'shader', 'resourcepack'].includes(q.type) ? q.type : 'mod' })),
+    'mods:list': (id) => guard(async () => ({ mods: await mods.list(store.gameRoot(), validId(id)) })),
+    'mods:toggle': (id, file) => guard(async () => ({ file: mods.toggle(store.gameRoot(), validId(id), file) })),
+    'mods:remove': (id, file) => guard(async () => { mods.remove(store.gameRoot(), validId(id), file); return { removed: true as const } }),
+    'mods:install': (id, projectId, type) => guard(async () => {
+      const inst = instOf(validId(id))
+      const root = store.gameRoot()
+      const onProgress = (p: Progress) => send('mods:progress', p)
+      if (type === 'shader' || type === 'resourcepack') {
+        const plan = await modrinth.planFile(projectId, { mc: inst.mc })
+        return { files: await mods.installPlan(root, id, plan, { onProgress, sub: type === 'shader' ? 'shaderpacks' : 'resourcepacks', ext: /\.zip$/i }) }
+      }
+      const have = new Set((await mods.list(root, id, { identify: true })).map(m => m.info?.projectId).filter((x): x is string => Boolean(x)))
+      const plan = await modrinth.plan(projectId, { loader: inst.loader, mc: inst.mc }, have)
+      return { files: await mods.installPlan(root, id, plan, { onProgress }) }
+    }),
+    'mods:updates': (id) => guard(async () => { const inst = instOf(validId(id)); return { updates: await mods.checkUpdates(store.gameRoot(), id, { loader: inst.loader, mc: inst.mc }) } }),
+    'mods:update': (id, file, update) => guard(async () => ({ file: await mods.applyUpdate(store.gameRoot(), validId(id), file, update) })),
     'mc:play': (req) => session.play(req),
     'mc:cancel': () => session.cancel(),
     'mc:stop': () => session.stop(),

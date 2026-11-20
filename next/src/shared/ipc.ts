@@ -63,6 +63,18 @@ export interface GameState { busy: boolean; running: boolean; instanceId: string
 export interface JavaEntry { id: string; path: string; managed: boolean; major: number; version: string; is64: boolean }
 export interface LoaderVersionEntry { version: string; stable: boolean }
 
+export type ProjectType = 'mod' | 'modpack' | 'shader' | 'resourcepack'
+export type SearchSort = 'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'
+export interface SearchQuery { query?: string; loader?: string; mc?: string; category?: string; sort?: SearchSort; offset?: number; limit?: number; type?: ProjectType }
+export interface SearchHit {
+  source: 'modrinth'; id: string; slug: string; title: string; description: string; author: string
+  icon: string | null; downloads: number; follows: number; categories: string[]; versions: string[]; updated: string
+}
+export interface SearchResult { total: number; hits: SearchHit[] }
+export interface ModInfo { projectId: string; versionId: string; title?: string; icon?: string | null; version: string; slug?: string }
+export interface ModRow { file: string; enabled: boolean; size: number; sha1: string; info: ModInfo | null }
+export interface ModUpdate { versionId: string; version: string; file: string; url: string; sha1: string; size: number; projectId: string }
+
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
 /** Каналы «запрос → ответ». */
@@ -81,6 +93,13 @@ export interface IpcChannels {
   'game:status': { args: [req: { versionId: string; loader: Loader }]; result: PlayState }
   'java:list': { args: []; result: JavaEntry[] }
   'loader:versions': { args: [loader: Loader, mc: string]; result: Result<{ versions: LoaderVersionEntry[] }> }
+  'mods:search': { args: [q: SearchQuery]; result: Result<SearchResult> }
+  'mods:list': { args: [instId: string]; result: Result<{ mods: ModRow[] }> }
+  'mods:toggle': { args: [instId: string, file: string]; result: Result<{ file: string }> }
+  'mods:remove': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
+  'mods:install': { args: [instId: string, projectId: string, type: ProjectType]; result: Result<{ files: string[] }> }
+  'mods:updates': { args: [instId: string]; result: Result<{ updates: Record<string, ModUpdate> }> }
+  'mods:update': { args: [instId: string, file: string, update: ModUpdate]; result: Result<{ file: string }> }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }
@@ -89,6 +108,7 @@ export interface IpcChannels {
 
 /** События «главный процесс → интерфейс». */
 export interface IpcEvents {
+  'mods:progress': Progress
   'mc:progress': Progress
   'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null; code?: number | null; error?: string; tail?: string[]; ram?: { mb: number; note: string | null } }
   'upd:progress': { got: number; total: number; pct: number }

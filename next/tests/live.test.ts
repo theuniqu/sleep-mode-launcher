@@ -38,3 +38,26 @@ describe.skipIf(!live)('живая установка и запуск', () => {
     } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }) }
   }, 15 * 60_000)
 })
+
+describe.skipIf(!live)('живой Modrinth', () => {
+  it('поиск, план с зависимостями, установка Sodium, опознание по хэшу и проверка обновлений', async () => {
+    const mr = await import('../src/main/engine/modrinth')
+    const mods = await import('../src/main/engine/mods')
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sml-live-'))
+    try {
+      const found = await mr.search({ query: 'sodium', loader: 'fabric', mc: '1.21.1', limit: 5 })
+      const sodium = found.hits.find(h => h.slug === 'sodium')
+      expect(sodium, 'Sodium найден поиском').toBeTruthy()
+      const plan = await mr.plan(sodium!.id, { loader: 'fabric', mc: '1.21.1' })
+      expect(plan[0]!.file).toMatch(/\.jar$/)
+      const files = await mods.installPlan(root, 'live', plan)
+      expect(files).toContain(plan[0]!.file)
+      const rows = await mods.list(root, 'live')
+      const row = rows.find(r => r.file === plan[0]!.file)!
+      expect(row.sha1).toBe(plan[0]!.sha1)
+      expect(row.info?.title?.toLowerCase()).toContain('sodium')
+      const upd = await mods.checkUpdates(root, 'live', { loader: 'fabric', mc: '1.21.1' })
+      console.log('LIVE-MODS>>' + JSON.stringify({ file: row.file, title: row.info?.title, deps: plan.length - 1, updates: Object.keys(upd).length }) + '<<')
+    } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) }
+  }, 120_000)
+})
