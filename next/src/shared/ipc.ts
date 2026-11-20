@@ -75,6 +75,12 @@ export interface ModInfo { projectId: string; versionId: string; title?: string;
 export interface ModRow { file: string; enabled: boolean; size: number; sha1: string; info: ModInfo | null }
 export interface ModUpdate { versionId: string; version: string; file: string; url: string; sha1: string; size: number; projectId: string }
 
+export interface WorldEntry { name: string; modified: number }
+export interface BackupEntry { file: string; world: string; time: number; size: number }
+export interface ExportOptions { name?: string; version?: string; summary?: string; includeConfig?: boolean; includeResources?: boolean }
+export interface PackImportResult { instance: Instance; files: number; overrides: number; failed: string[] }
+export interface PackExportResult { path: string; linked: number; inArchive: number; config: number; size: number }
+
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
 /** Каналы «запрос → ответ». */
@@ -100,6 +106,13 @@ export interface IpcChannels {
   'mods:install': { args: [instId: string, projectId: string, type: ProjectType]; result: Result<{ files: string[] }> }
   'mods:updates': { args: [instId: string]; result: Result<{ updates: Record<string, ModUpdate> }> }
   'mods:update': { args: [instId: string, file: string, update: ModUpdate]; result: Result<{ file: string }> }
+  'worlds:list': { args: [instId: string]; result: Result<{ worlds: WorldEntry[]; backups: BackupEntry[] }> }
+  'worlds:backup': { args: [instId: string, world: string]; result: Result<{ file: string }> }
+  'worlds:restore': { args: [instId: string, file: string]; result: Result<{ world: string }> }
+  'worlds:deleteBackup': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
+  'packs:import': { args: []; result: Result<PackImportResult> }
+  'packs:install': { args: [projectId: string]; result: Result<PackImportResult> }
+  'packs:export': { args: [instId: string, opts: ExportOptions]; result: Result<PackExportResult> }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }
@@ -108,6 +121,8 @@ export interface IpcChannels {
 
 /** События «главный процесс → интерфейс». */
 export interface IpcEvents {
+  'packs:progress': Progress
+  'worlds:backup': { instanceId: string; made: string[] }
   'mods:progress': Progress
   'mc:progress': Progress
   'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null; code?: number | null; error?: string; tail?: string[]; ram?: { mb: number; note: string | null } }

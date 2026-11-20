@@ -1,13 +1,16 @@
 // Реестр IPC-обработчиков: типы каналов берутся из @shared/ipc, поэтому забытый или неверный канал не соберётся.
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
 import crypto from 'node:crypto'
 import os from 'node:os'
-import type { Progress, Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
+import type { PackImportResult, Progress, Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
 import * as store from './store'
 import * as versions from './engine/versions'
 import { GameSession, gameStatus, listJava, loaderVersions } from './session'
 import * as mods from './engine/mods'
 import * as modrinth from './engine/modrinth'
+import * as backups from './engine/backups'
+import * as packs from './engine/packs'
+import path from 'node:path'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
 
@@ -38,7 +41,36 @@ export function registerIpc(getWindow: () => BrowserWindow | null): { send<K ext
     return inst
   }
   const validId = (id: string): string => { if (!/^[\w-]{1,64}$/.test(id)) throw new Error('Недопустимый идентификатор'); return id }
+  const progress = (p: Progress) => send('packs:progress', p)
+  /** Создаёт сборку из распакованного описания и ставит файлы. */
+  const importPack = async (inspected: ReturnType<typeof packs.inspectPack>, fallbackName: string): Promise<PackImportResult> => {
+    const p = inspected.pack
+    const name = (inspected.kind === 'curseforge' ? inspected.pack.name : inspected.pack.index.name) || fallbackName
+    const list = store.instances.read().slice()
+    const instance: Instance = { id: crypto.randomUUID(), name: String(name).slice(0, 40), mc: p.mc, loader: p.loader, loaderVersion: p.loaderVersion ?? undefined, created: Date.now(), lastPlayed: null, playedMs: 0 }
+    const dir = path.join(store.gameRoot(), 'instances', instance.id)
+    const res = inspected.kind === 'curseforge' ? await packs.applyCfPack(inspected.pack, dir, { onProgress: progress }) : await packs.applyMrPack(inspected.pack, dir, { onProgress: progress })
+    store.instances.write([...list, instance])
+    return { instance, ...res }
+  }
   const handlers: Handlers = {
+    'worlds:list': (id) => guard(async () => ({ worlds: backups.worlds(store.gameRoot(), validId(id)), backups: backups.backups(store.gameRoot(), id) })),
+    'worlds:backup': (id, world) => guard(async () => ({ file: await backups.create(store.gameRoot(), validId(id), world, { keep: store.getSettings().backupKeep }) })),
+    'worlds:restore': (id, file) => guard(async () => ({ world: await backups.restore(store.gameRoot(), validId(id), file) })),
+    'worlds:deleteBackup': (id, file) => guard(async () => { backups.removeBackup(store.gameRoot(), validId(id), file); return { removed: true as const } }),
+    'packs:import': () => guard(async () => {
+      const r = await dialog.showOpenDialog({ title: 'Импорт сборки', properties: ['openFile'], filters: [{ name: 'Сборки Modrinth и CurseForge', extensions: ['mrpack', 'zip'] }] })
+      const file = r.filePaths[0]
+      if (r.canceled || !file) throw new Error('Отменено')
+      return importPack(packs.inspectPack(file), path.basename(file).replace(/\.(mrpack|zip)$/i, ''))
+    }),
+    'packs:install': (projectId) => guard(async () => importPack({ kind: 'mrpack', pack: packs.readMrIndex(await packs.fetchMrPack(store.gameRoot(), projectId)) }, 'Сборка')),
+    'packs:export': (id, opts) => guard(async () => {
+      const inst = instOf(validId(id))
+      const r = await dialog.showSaveDialog({ title: 'Экспорт сборки', defaultPath: `${inst.name}.mrpack`, filters: [{ name: 'Сборка Modrinth', extensions: ['mrpack'] }] })
+      if (r.canceled || !r.filePath) throw new Error('Отменено')
+      return { path: r.filePath, ...(await packs.exportMrPack(store.gameRoot(), inst, opts, r.filePath)) }
+    }),
     'mods:search': (q) => guard(() => modrinth.search({ ...q, type: q.type && ['modpack', 'shader', 'resourcepack'].includes(q.type) ? q.type : 'mod' })),
     'mods:list': (id) => guard(async () => ({ mods: await mods.list(store.gameRoot(), validId(id)) })),
     'mods:toggle': (id, file) => guard(async () => ({ file: mods.toggle(store.gameRoot(), validId(id), file) })),

@@ -6,6 +6,7 @@ import * as game from './engine/game'
 import * as java from './engine/java'
 import * as loaders from './engine/loaders'
 import * as versions from './engine/versions'
+import * as backups from './engine/backups'
 
 type Send = <K extends keyof IpcEvents>(event: K, payload: IpcEvents[K]) => void
 
@@ -64,6 +65,9 @@ export class GameSession {
     this.touch(job.instanceId, { playedMs: (this.instance(job.instanceId)?.playedMs ?? 0) + (Date.now() - startedAt) })
     const crashed = code !== 0 && code !== null // null — остановлено пользователем
     this.send('mc:status', { state: 'exited', instanceId: job.instanceId, code, error, tail: crashed ? this.tail.slice(-25) : undefined })
+    const s = store.getSettings()
+    const id = job.instanceId
+    if (id && s.autoBackup) void backups.autoBackup(store.gameRoot(), id, s.backupKeep).then(made => { if (made.length) this.send('worlds:backup', { instanceId: id, made }) }).catch(() => undefined)
   }
 
   private touch(id: string | null, patch: Partial<Instance>): void {

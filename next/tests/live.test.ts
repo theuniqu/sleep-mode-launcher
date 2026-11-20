@@ -61,3 +61,27 @@ describe.skipIf(!live)('живой Modrinth', () => {
     } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) }
   }, 120_000)
 })
+
+describe.skipIf(!live)('живые сборки', () => {
+  it('ставит сборку Modrinth целиком и экспортирует обратно: все моды находятся ссылками', async () => {
+    const mr = await import('../src/main/engine/modrinth')
+    const packs = await import('../src/main/engine/packs')
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sml-live-'))
+    try {
+      const found = await mr.search({ query: 'fabulously optimized', type: 'modpack', limit: 5 })
+      const hit = found.hits.find(h => h.slug === 'fabulously-optimized')
+      expect(hit, 'сборка найдена').toBeTruthy()
+      const file = await packs.fetchMrPack(root, hit!.id)
+      const pack = packs.readMrIndex(file)
+      const instDir = path.join(root, 'instances', 'p1')
+      const res = await packs.applyMrPack(pack, instDir)
+      expect(res.files).toBeGreaterThan(5)
+      const modsCount = fs.readdirSync(path.join(instDir, 'mods')).length
+      expect(modsCount).toBeGreaterThan(5)
+      const out = path.join(root, 'back.mrpack')
+      const ex = await packs.exportMrPack(root, { id: 'p1', name: 'Back', mc: pack.mc, loader: pack.loader, loaderVersion: pack.loaderVersion ?? undefined }, { includeResources: true }, out)
+      console.log('LIVE-PACK>>' + JSON.stringify({ mc: pack.mc, loader: pack.loader, files: res.files, overrides: res.overrides, mods: modsCount, linked: ex.linked, inArchive: ex.inArchive }) + '<<')
+      expect(ex.linked).toBeGreaterThan(modsCount - 3)
+    } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) }
+  }, 300_000)
+})
