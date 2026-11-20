@@ -97,6 +97,8 @@ export interface CleanItem { cat: CleanCategory; label: string; path: string; si
 export interface CleanScan { cats: Partial<Record<CleanCategory, { size: number; count: number }>>; total: number; items: CleanItem[] }
 export interface UpdateInfo { available: boolean; version: string; notes: string; kind: 'asar' | 'exe' | null; size: number }
 
+export interface ShotEntry { instanceId: string; file: string; time: number; size: number }
+
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
 /** Каналы «запрос → ответ». */
@@ -146,6 +148,11 @@ export interface IpcChannels {
   'upd:check': { args: []; result: Result<{ info: UpdateInfo }> }
   'upd:download': { args: []; result: Result<{ version: string }> }
   'upd:apply': { args: []; result: Result<{ version: string }> }
+  'shots:list': { args: []; result: ShotEntry[] }
+  'shots:thumb': { args: [instId: string, file: string]; result: string | null }
+  'shots:full': { args: [instId: string, file: string]; result: Result<{ src: string }> }
+  'shots:delete': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
+  'shots:reveal': { args: [instId: string, file: string]; result: boolean }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }

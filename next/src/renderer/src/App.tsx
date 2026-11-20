@@ -4,7 +4,8 @@ import { Sidebar, type PageId } from './components/Sidebar'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { SettingsPage } from './pages/SettingsPage'
-import { Placeholder } from './pages/Placeholder'
+import { Shots } from './pages/Shots'
+import { News } from './pages/News'
 import { ModsPage } from './pages/ModsPage'
 
 export function App() {
@@ -22,8 +23,8 @@ function Shell() {
           {page === 'library' && <Library />}
           {page === 'settings' && <SettingsPage />}
           {page === 'mods' && <ModsPage />}
-          {page === 'shots' && <Placeholder title="Скриншоты" note="Галерея скриншотов появится на следующем этапе." />}
-          {page === 'news' && <Placeholder title="Что нового" note="Журнал изменений появится на следующем этапе." />}
+          {page === 'shots' && <Shots />}
+          {page === 'news' && <News onNavigate={setPage} />}
         </div>
       </main>
     </>

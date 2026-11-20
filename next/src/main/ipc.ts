@@ -1,6 +1,8 @@
 // Реестр IPC-обработчиков: типы каналов берутся из @shared/ipc, поэтому забытый или неверный канал не соберётся.
-import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
+import { app, dialog, ipcMain, nativeImage, shell, type BrowserWindow } from 'electron'
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import * as shots from './engine/shots'
 import os from 'node:os'
 import type { PackImportResult, Progress, Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
 import * as store from './store'
@@ -67,6 +69,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     return t
   }
   const skinList = () => store.skins.read()
+  const thumbs = new Map<string, string>()
   const handlers: Handlers = {
     'diag:run': () => guard(async () => ({ items: await diag.run(store.gameRoot(), store.instances.read().map(i => ({ id: i.id, name: i.name, mc: i.mc, loader: i.loader }))) })),
     'clean:scan': () => guard(async () => ({ scan: await clean.scan(store.gameRoot(), cleanTargets()) })),
@@ -74,6 +77,21 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'upd:check': () => guard(async () => ({ info: await updates.check() })),
     'upd:download': () => guard(() => updates.download()),
     'upd:apply': () => guard(() => updates.apply()),
+    'shots:list': () => shots.list(store.gameRoot()),
+    'shots:thumb': (id, file) => {
+      const p = shots.resolve(store.gameRoot(), id, file)
+      const hit = thumbs.get(p)
+      if (hit) return hit
+      const img = nativeImage.createFromPath(p)
+      if (img.isEmpty()) return null
+      const url = img.resize({ width: 420, quality: 'good' }).toDataURL()
+      thumbs.set(p, url)
+      if (thumbs.size > 300) thumbs.delete(thumbs.keys().next().value as string)
+      return url
+    },
+    'shots:full': (id, file) => guard(async () => ({ src: `data:${shots.mime(file)};base64,${fs.readFileSync(shots.resolve(store.gameRoot(), id, file)).toString('base64')}` })),
+    'shots:delete': (id, file) => guard(async () => { shots.remove(store.gameRoot(), id, file); thumbs.delete(shots.resolve(store.gameRoot(), id, file)); return { removed: true as const } }),
+    'shots:reveal': (id, file) => { shell.showItemInFolder(shots.resolve(store.gameRoot(), id, file)); return true },
     'skins:list': () => skinList(),
     'skins:add': (name, data, slim) => guard(async () => {
       parseSkinPng(data)
