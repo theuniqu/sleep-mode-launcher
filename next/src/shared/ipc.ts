@@ -25,6 +25,8 @@ export interface Settings {
   animations: boolean
   lowPower: LowPower
   discordRpc: boolean
+  /** Свой Application ID Discord; пусто — встроенный. */
+  discordAppId: string
   updateRepo: string
   lastSeenVersion: string | null
   msClientId: string
@@ -183,5 +185,5 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark', accent: '#D2A6D4', bgHue: 300, bgSat: 8, themePreset: 'helios', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, activeAccount: null,
   autoRam: true, ramMb: 4096, hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, lowPower: 'auto',
-  discordRpc: true, updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null, msClientId: '', skinId: null
+  discordRpc: true, discordAppId: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null, msClientId: '', skinId: null
 }

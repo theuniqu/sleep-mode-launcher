@@ -1,20 +1,21 @@
 {
-  "name": "sleep-mode-launcher-next",
+  "name": "sleep-mode-launcher",
+  "productName": "Sleep Mode Launcher",
   "version": "3.0.0-alpha.1",
   "private": true,
   "description": "Sleep Mode Launcher — переписанная версия (TypeScript, React, Vite)",
+  "author": "Sleep Mode",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dist": "node tools/build-setup.mjs"
   },
   "dependencies": {
-    "adm-zip": "^0.6.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "adm-zip": "^0.6.1"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
@@ -24,8 +25,21 @@
     "@vitejs/plugin-react": "^4.7.0",
     "electron": "^33.4.11",
     "electron-vite": "^3.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^7.0.2",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
+  },
+  "build": {
+    "appId": "app.sleepmode.launcher",
+    "productName": "Sleep Mode Launcher",
+    "copyright": "Sleep Mode",
+    "electronVersion": "33.4.11",
+    "electronDist": "../node_modules/electron/dist",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "asar": true,
+    "files": ["out/**", "build/icon-256.png", "package.json"],
+    "win": { "target": [{ "target": "dir", "arch": ["x64"] }], "icon": "build/icon.ico" }
   }
 }

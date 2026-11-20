@@ -3,6 +3,8 @@ import { app, dialog, ipcMain, nativeImage, shell, type BrowserWindow } from 'el
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import * as shots from './engine/shots'
+import { Presence } from './presence'
+import { validAppId } from './engine/discord'
 import os from 'node:os'
 import type { PackImportResult, Progress, Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
 import * as store from './store'
@@ -31,15 +33,23 @@ function sanitizeSettings(patch: Partial<Settings>): Partial<Settings> {
   if (p.bgHue !== undefined) p.bgHue = clamp(p.bgHue, 0, 360)
   if (p.bgSat !== undefined) p.bgSat = clamp(p.bgSat, 0, 45)
   if (p.backupKeep !== undefined) p.backupKeep = Math.round(clamp(p.backupKeep, 1, 30))
+  if (p.discordAppId !== undefined) { p.discordAppId = p.discordAppId.trim(); if (p.discordAppId && !validAppId(p.discordAppId)) throw new Error('Application ID в Discord — число из 17–20 цифр') }
   if (p.updateRepo !== undefined && p.updateRepo !== '' && !/^[\w.-]+\/[\w.-]+$/.test(p.updateRepo)) throw new Error('Репозиторий в формате владелец/имя')
   return p
 }
 
 const accountList = accountsSvc.publicList
 
-export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => void = () => app.quit()): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void } {
-  const send = <K extends EventName>(event: K, payload: IpcEvents[K]) => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload) }
-  const session = new GameSession(send)
+export interface IpcHooks { gameStatus?: (s: IpcEvents['mc:status']) => void }
+
+export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => void = () => app.quit(), hooks: IpcHooks = {}): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void; stop(): void } {
+  const presence = new Presence()
+  const send = <K extends EventName>(event: K, payload: IpcEvents[K]) => {
+    if (event === 'mc:status') { presence.status(payload as IpcEvents['mc:status']); hooks.gameStatus?.(payload as IpcEvents['mc:status']) }
+    const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload)
+  }
+  const session = new GameSession(send, l => presence.line(l))
+  setTimeout(() => presence.apply(), 1500)
   const guard = async <T extends object>(fn: () => Promise<T>): Promise<{ ok: true } & T | { ok: false; error: string }> => {
     try { return { ok: true as const, ...(await fn()) } } catch (e) { return { ok: false as const, error: (e as Error).message } }
   }
@@ -159,7 +169,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'java:list': () => listJava(),
     'loader:versions': async (loader, mc) => { try { return { ok: true, versions: await loaderVersions(loader, mc) } } catch (e) { return { ok: false, error: (e as Error).message } } },
     'settings:get': () => store.getSettings(),
-    'settings:set': (patch) => store.patchSettings(sanitizeSettings(patch)),
+    'settings:set': (patch) => { const r = store.patchSettings(sanitizeSettings(patch)); if ('discordRpc' in patch || 'discordAppId' in patch) setImmediate(() => presence.apply()); return r },
     'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem() }),
     'versions:list': async (force) => {
       try { return { ok: true, ...(await versions.list(store.gameRoot(), { force })) } } catch (e) { return { ok: false, error: (e as Error).message } }
@@ -185,5 +195,5 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ipcMain.handle(channel, (_event, ...args: any[]) => (handlers[channel] as (...a: any[]) => unknown)(...args))
   }
-  return { send }
+  return { send, stop: () => presence.stop() }
 }

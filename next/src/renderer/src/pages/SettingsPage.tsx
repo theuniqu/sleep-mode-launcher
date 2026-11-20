@@ -3,10 +3,12 @@ import { useSettings } from '../useSettings'
 import { AccountsPanel } from '../components/AccountsPanel'
 import { Maintenance } from '../components/Maintenance'
 import { UpdateBanner } from '../components/UpdateBanner'
+import { useState } from 'react'
 import type { LowPower } from '@shared/ipc'
 
 export function SettingsPage() {
   const { settings: s, save, preview } = useSettings()
+  const [idError, setIdError] = useState('')
   return (
     <>
       <h2 className="title">Настройки</h2>
@@ -49,6 +51,19 @@ export function SettingsPage() {
         </div>
         <div className="row"><div><b>Анимации интерфейса</b></div>
           <label className="switch"><input type="checkbox" checked={s.animations} onChange={e => void save({ animations: e.target.checked })} /><i /></label>
+        </div>
+      </div>
+      <div className="section-title">Игра и Discord</div>
+      <div className="panel glass">
+        <div className="row"><div><b>Прятать лаунчер во время игры</b><span className="hint">Окно уходит в трей и возвращается после выхода из игры</span></div>
+          <label className="switch"><input type="checkbox" checked={s.hideOnLaunch} onChange={e => void save({ hideOnLaunch: e.target.checked })} /><i /></label>
+        </div>
+        <div className="row"><div><b>Статус в Discord</b><span className="hint">«Играет в Sleep Mode Launcher»: в меню, в мире или на сервере</span></div>
+          <label className="switch"><input type="checkbox" checked={s.discordRpc} onChange={e => void save({ discordRpc: e.target.checked })} /><i /></label>
+        </div>
+        <div className="row"><div><b>Свой Application ID</b><span className="hint" style={idError ? { color: '#ff8a82' } : undefined}>{idError || 'Необязательно: число из 17–20 цифр. Пусто — используется встроенный'}</span></div>
+          <input className="field" style={{ width: 220 }} placeholder="встроенный" defaultValue={s.discordAppId}
+            onBlur={e => { if (e.target.value.trim() !== s.discordAppId) save({ discordAppId: e.target.value }).then(() => setIdError(''), (err: Error) => setIdError(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))) }} />
         </div>
       </div>
       <Maintenance />

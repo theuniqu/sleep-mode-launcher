@@ -19,7 +19,7 @@ interface Job { abort: AbortController; running: boolean; instanceId: string | n
 export class GameSession {
   private job: Job | null = null
   private tail: string[] = []
-  constructor(private send: Send) {}
+  constructor(private send: Send, private onLine: (line: string) => void = () => {}) {}
 
   state(): GameState { return { busy: this.job !== null, running: Boolean(this.job?.running), instanceId: this.job?.instanceId ?? null } }
 
@@ -64,7 +64,7 @@ export class GameSession {
       }, {
         signal: job.abort.signal,
         emit: p => this.send('mc:progress', p),
-        log: line => { this.tail.push(line); if (this.tail.length > 60) this.tail.shift() },
+        log: line => { this.tail.push(line); if (this.tail.length > 60) this.tail.shift(); this.onLine(line) },
         exit: (code, error) => this.onExit(job, startedAt, code, error)
       })
       job.proc = result.proc
