@@ -5,6 +5,7 @@ import os from 'node:os'
 import type { Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
 import * as store from './store'
 import * as versions from './engine/versions'
+import { GameSession, gameStatus, listJava, loaderVersions } from './session'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
 
@@ -24,7 +25,16 @@ function sanitizeSettings(patch: Partial<Settings>): Partial<Settings> {
 const accountList = (): AccountList => ({ active: store.getSettings().activeAccount, list: store.accounts.read() })
 
 export function registerIpc(getWindow: () => BrowserWindow | null): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void } {
+  const send = <K extends EventName>(event: K, payload: IpcEvents[K]) => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload) }
+  const session = new GameSession(send)
   const handlers: Handlers = {
+    'mc:play': (req) => session.play(req),
+    'mc:cancel': () => session.cancel(),
+    'mc:stop': () => session.stop(),
+    'mc:state': () => session.state(),
+    'game:status': (req) => gameStatus(req),
+    'java:list': () => listJava(),
+    'loader:versions': async (loader, mc) => { try { return { ok: true, versions: await loaderVersions(loader, mc) } } catch (e) { return { ok: false, error: (e as Error).message } } },
     'settings:get': () => store.getSettings(),
     'settings:set': (patch) => store.patchSettings(sanitizeSettings(patch)),
     'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem() }),
@@ -63,10 +73,5 @@ export function registerIpc(getWindow: () => BrowserWindow | null): { send<K ext
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ipcMain.handle(channel, (_event, ...args: any[]) => (handlers[channel] as (...a: any[]) => unknown)(...args))
   }
-  return {
-    send(event, payload) {
-      const w = getWindow()
-      if (w && !w.isDestroyed()) w.webContents.send(event, payload)
-    }
-  }
+  return { send }
 }

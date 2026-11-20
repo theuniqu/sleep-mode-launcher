@@ -1,0 +1,78 @@
+// Игровая сессия: одна подготовка/игра за раз, прогресс и статусы в интерфейс, учёт времени игры.
+import type { ChildProcess } from 'node:child_process'
+import type { GameState, Instance, IpcEvents, PlayRequest, Result } from '@shared/ipc'
+import * as store from './store'
+import * as game from './engine/game'
+import * as java from './engine/java'
+import * as loaders from './engine/loaders'
+import * as versions from './engine/versions'
+
+type Send = <K extends keyof IpcEvents>(event: K, payload: IpcEvents[K]) => void
+
+interface Job { abort: AbortController; running: boolean; instanceId: string | null; proc?: ChildProcess }
+
+export class GameSession {
+  private job: Job | null = null
+  private tail: string[] = []
+  constructor(private send: Send) {}
+
+  state(): GameState { return { busy: this.job !== null, running: Boolean(this.job?.running), instanceId: this.job?.instanceId ?? null } }
+
+  cancel(): boolean { if (!this.job || this.job.running) return false; this.job.abort.abort(); return true }
+  stop(): boolean { if (!this.job?.proc) return false; this.job.proc.kill(); return true }
+
+  private instance(id: string | null): Instance | null { return id ? store.instances.read().find(i => i.id === id) ?? null : null }
+
+  async play(req: PlayRequest): Promise<Result<{ java: number }>> {
+    if (this.job) return { ok: false, error: 'Уже идёт подготовка или игра запущена' }
+    const s = store.getSettings()
+    const inst = this.instance(req.instanceId)
+    const job: Job = { abort: new AbortController(), running: false, instanceId: req.instanceId }
+    this.job = job
+    this.tail = []
+    this.send('mc:status', { state: 'preparing', instanceId: req.instanceId })
+    const startedAt = Date.now()
+    try {
+      const acc = store.accounts.read().find(a => a.id === s.activeAccount) ?? null
+      const modCount = 0
+      const result = await game.play(store.gameRoot(), {
+        versionId: req.versionId, loader: req.loader, loaderVersion: req.loaderVersion ?? inst?.loaderVersion, instanceId: req.instanceId ?? undefined,
+        username: acc?.name ?? s.username, modCount, repair: req.repair,
+        ramMb: inst?.ramMb ?? (s.autoRam ? undefined : s.ramMb), javaPath: inst?.javaPath ?? null,
+        extraJvm: (inst?.jvmArgs ?? '').split(/\s+/).filter(Boolean)
+      }, {
+        signal: job.abort.signal,
+        emit: p => this.send('mc:progress', p),
+        log: line => { this.tail.push(line); if (this.tail.length > 60) this.tail.shift() },
+        exit: (code, error) => this.onExit(job, startedAt, code, error)
+      })
+      job.proc = result.proc
+      job.running = true
+      this.touch(req.instanceId, { lastPlayed: Date.now() })
+      this.send('mc:status', { state: 'running', instanceId: req.instanceId, ram: result.ram })
+      return { ok: true, java: result.java.major }
+    } catch (e) {
+      this.job = null
+      const aborted = (e as Error).name === 'AbortError'
+      this.send('mc:status', { state: 'exited', instanceId: req.instanceId, code: null, error: aborted ? undefined : (e as Error).message })
+      return { ok: false, error: aborted ? 'Отменено' : (e as Error).message }
+    }
+  }
+
+  private onExit(job: Job, startedAt: number, code: number | null, error?: string): void {
+    this.job = null
+    this.touch(job.instanceId, { playedMs: (this.instance(job.instanceId)?.playedMs ?? 0) + (Date.now() - startedAt) })
+    const crashed = code !== 0 && code !== null // null — остановлено пользователем
+    this.send('mc:status', { state: 'exited', instanceId: job.instanceId, code, error, tail: crashed ? this.tail.slice(-25) : undefined })
+  }
+
+  private touch(id: string | null, patch: Partial<Instance>): void {
+    if (!id) return
+    store.instances.write(store.instances.read().map(i => (i.id === id ? { ...i, ...patch } : i)))
+  }
+}
+
+export const listJava = async () => (await java.listInstalled(store.gameRoot())).map(j => ({ id: j.id, path: j.path, managed: j.managed, major: j.major, version: j.version, is64: j.is64 }))
+export const loaderVersions = (loader: Parameters<typeof loaders.versionsFor>[0], mc: string) => loaders.versionsFor(loader, mc)
+export const gameStatus = (req: Parameters<typeof game.status>[1]) => game.status(store.gameRoot(), req)
+export const versionList = (force?: boolean) => versions.list(store.gameRoot(), { force })

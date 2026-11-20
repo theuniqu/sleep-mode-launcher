@@ -56,6 +56,13 @@ export interface AccountList { active: string | null; list: Account[] }
 
 export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number }
 
+export interface Progress { percent: number; stage: string; speed: number; files: number; filesDone: number; bytesLeft: number }
+export interface PlayRequest { instanceId: string | null; versionId: string; loader: Loader; loaderVersion?: string; repair?: boolean }
+export type PlayState = { state: 'install' } | { state: 'play'; installed?: string } | { state: 'update'; installed: string; latest: string }
+export interface GameState { busy: boolean; running: boolean; instanceId: string | null }
+export interface JavaEntry { id: string; path: string; managed: boolean; major: number; version: string; is64: boolean }
+export interface LoaderVersionEntry { version: string; stable: boolean }
+
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
 /** Каналы «запрос → ответ». */
@@ -67,6 +74,13 @@ export interface IpcChannels {
   'inst:list': { args: []; result: Instance[] }
   'inst:save': { args: [draft: InstanceDraft]; result: Instance[] }
   'inst:delete': { args: [id: string]; result: Instance[] }
+  'mc:play': { args: [req: PlayRequest]; result: Result<{ java: number }> }
+  'mc:cancel': { args: []; result: boolean }
+  'mc:stop': { args: []; result: boolean }
+  'mc:state': { args: []; result: GameState }
+  'game:status': { args: [req: { versionId: string; loader: Loader }]; result: PlayState }
+  'java:list': { args: []; result: JavaEntry[] }
+  'loader:versions': { args: [loader: Loader, mc: string]; result: Result<{ versions: LoaderVersionEntry[] }> }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }
@@ -75,7 +89,8 @@ export interface IpcChannels {
 
 /** События «главный процесс → интерфейс». */
 export interface IpcEvents {
-  'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null }
+  'mc:progress': Progress
+  'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null; code?: number | null; error?: string; tail?: string[]; ram?: { mb: number; note: string | null } }
   'upd:progress': { got: number; total: number; pct: number }
 }
 

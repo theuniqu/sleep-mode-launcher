@@ -1,37 +1,52 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Instance, VersionList } from '@shared/ipc'
+import type { Instance, Loader, VersionList } from '@shared/ipc'
 import { call } from '../api'
+import { useSettings } from '../useSettings'
+
+const LOADERS: Loader[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge']
 
 export function Library() {
+  const { settings, save } = useSettings()
   const [list, setList] = useState<Instance[]>([])
   const [versions, setVersions] = useState<VersionList | null>(null)
   const [name, setName] = useState('')
   const [mc, setMc] = useState('')
+  const [loader, setLoader] = useState<Loader>('vanilla')
   const [error, setError] = useState('')
   useEffect(() => {
     void call('inst:list').then(setList)
     void call('versions:list').then(r => { if (r.ok) { setVersions(r); setMc(r.latest.release) } })
   }, [])
 
+  // Проверяем, что для выбранной версии есть загрузчик, до создания сборки
   const create = async (e: FormEvent) => {
     e.preventDefault(); setError('')
-    try { setList(await call('inst:save', { name, mc })); setName('') } catch (err) { setError((err as Error).message) }
+    if (loader !== 'vanilla') {
+      const r = await call('loader:versions', loader, mc)
+      if (!r.ok) return setError(r.error)
+      if (!r.versions.length) return setError(`${loader} недоступен для Minecraft ${mc}`)
+    }
+    try { setList(await call('inst:save', { name, mc, loader })); setName('') } catch (err) { setError((err as Error).message) }
   }
-  const releases = (versions?.versions ?? []).filter(v => v.type === 'release').slice(0, 60)
+  const releases = (versions?.versions ?? []).filter(v => v.type === 'release').slice(0, 80)
   return (
     <>
       <h2 className="title">Сборки</h2>
       <form className="panel glass" onSubmit={create} style={{ display: 'flex', gap: 12, padding: 16, alignItems: 'center' }}>
         <input className="field" placeholder="Название сборки" value={name} onChange={e => setName(e.target.value)} style={{ flex: 1 }} />
         <select className="dd" value={mc} onChange={e => setMc(e.target.value)}>{releases.map(v => <option key={v.id} value={v.id}>{v.id}</option>)}</select>
+        <select className="dd" value={loader} onChange={e => setLoader(e.target.value as Loader)}>{LOADERS.map(l => <option key={l} value={l}>{l}</option>)}</select>
         <button className="btn primary" type="submit" disabled={!name.trim() || !mc}>Создать</button>
       </form>
-      {error && <div className="muted">{error}</div>}
+      {error && <div className="muted" style={{ color: '#ff8a82' }}>{error}</div>}
       <div className="grid">
         {list.map(i => (
-          <div key={i.id} className="inst">
-            <div className="body"><b>{i.name}</b><span className="muted">Minecraft {i.mc}</span>
-              <div><button className="btn sm" onClick={async () => setList(await call('inst:delete', i.id))}>Удалить</button></div>
+          <div key={i.id} className={`inst ${settings.selectedInstance === i.id ? 'running' : ''}`}>
+            <div className="body"><b>{i.name}</b><span className="muted">Minecraft {i.mc} · {i.loader}</span>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button className="btn sm primary" onClick={() => void save({ selectedInstance: i.id })}>{settings.selectedInstance === i.id ? 'Выбрана' : 'Выбрать'}</button>
+                <button className="btn sm" onClick={async () => { setList(await call('inst:delete', i.id)); if (settings.selectedInstance === i.id) void save({ selectedInstance: null }) }}>Удалить</button>
+              </div>
             </div>
           </div>
         ))}
