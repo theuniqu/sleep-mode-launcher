@@ -49,16 +49,20 @@ export async function resolveAuth(acc: store.StoredAccount | null): Promise<Auth
 
 let loginAbort: AbortController | null = null
 
-/** Запускает вход: возвращает код и адрес сразу, итог приходит событием auth:done. */
-export async function startLogin(openUrl: (url: string) => void, done: (r: AuthDone) => void): Promise<{ userCode: string; url: string }> {
+/** Запускает вход: открывает страницу входа Microsoft в браузере, итог приходит событием auth:done. */
+export async function startLogin(openUrl: (url: string) => void, done: (r: AuthDone) => void): Promise<{ url: string }> {
   const clientId = store.getSettings().msClientId
   if (!clientId) throw new Error('Сначала укажите Client ID приложения Azure (Настройки → Профили)')
-  const dc = await ms.startDeviceCode(clientId)
-  openUrl(dc.url)
+  loginAbort?.abort()
   const abort = (loginAbort = new AbortController())
+  const pkce = ms.makePkce()
+  const loop = await ms.listenForCode(pkce.state, abort.signal)
+  const url = ms.authUrl(clientId, loop.redirect, pkce)
+  openUrl(url)
   void (async () => {
     try {
-      const t = await ms.pollDeviceCode(clientId, dc, abort.signal)
+      const code = await loop.wait
+      const t = await ms.exchangeCode(clientId, code, loop.redirect, pkce.verifier)
       const mc = await ms.minecraftLogin(t.access_token)
       const acc: store.StoredAccount = { id: crypto.randomUUID(), type: 'microsoft', name: mc.name, uuid: mc.uuid, refresh: store.seal(t.refresh_token) }
       store.accounts.write([...store.accounts.read().filter(x => x.uuid !== mc.uuid), acc])
@@ -67,6 +71,6 @@ export async function startLogin(openUrl: (url: string) => void, done: (r: AuthD
       done({ ok: true, ...publicList() })
     } catch (e) { done({ ok: false, error: abort.signal.aborted ? 'Отменено' : (e as Error).message }) }
   })()
-  return { userCode: dc.userCode, url: dc.url }
+  return { url }
 }
 export function cancelLogin(): boolean { loginAbort?.abort(); return true }

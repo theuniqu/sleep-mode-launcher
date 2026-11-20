@@ -18,11 +18,11 @@ export function AccountsPanel() {
   const { skins, accounts, reload } = useActiveSkin()
   const [nick, setNick] = useState('')
   const [error, setError] = useState('')
-  const [code, setCode] = useState<{ userCode: string; url: string } | null>(null)
+  const [waiting, setWaiting] = useState<string | null>(null) // адрес страницы входа Microsoft, пока ждём возврата из браузера
   const [clientId, setClientId] = useState(settings.msClientId)
   const [dialog, setDialog] = useState(false)
   useEffect(() => setClientId(settings.msClientId), [settings.msClientId])
-  useEffect(() => window.api.on('auth:done', (r: AuthDone) => { setCode(null); if (r.ok) void reload(); else if (r.error !== 'Отменено') setError(r.error) }), [reload])
+  useEffect(() => window.api.on('auth:done', (r: AuthDone) => { setWaiting(null); if (r.ok) void reload(); else if (r.error !== 'Отменено') setError(r.error) }), [reload])
 
   const active = accounts.list.find(a => a.id === accounts.active) ?? null
   const act = async (fn: () => Promise<unknown>) => { setError(''); try { await fn() } catch (e) { setError((e as Error).message) } await reload() }
@@ -31,7 +31,7 @@ export function AccountsPanel() {
     if (clientId !== settings.msClientId) await save({ msClientId: clientId.trim() })
     const r = await call('acc:msLogin')
     if (!r.ok) return setError(r.error)
-    setCode({ userCode: r.userCode, url: r.url })
+    setWaiting(r.url)
   }
   const check = async () => { const r = await call('acc:checkClient', clientId); setError(r.ok ? '' : r.error); if (r.ok) await save({ msClientId: clientId.trim() }) }
 
@@ -63,19 +63,22 @@ export function AccountsPanel() {
           </div>
         </div>
         <div className="row" style={{ alignItems: 'flex-start' }}>
-          <div><b>Вход через Microsoft</b><span className="hint">Нужен Client ID вашего приложения Azure (публичный клиент); Mojang должна одобрить его для Minecraft API</span></div>
+          <div><b>Вход через Microsoft</b><span className="hint">Откроется страница входа Microsoft. Нужен Client ID приложения Azure (публичный клиент, адрес перенаправления http://localhost); Mojang должна одобрить его для Minecraft API</span></div>
           <div className="ctl" style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
             <input className="field" placeholder="Client ID (GUID)" value={clientId} onChange={e => setClientId(e.target.value)} style={{ width: 300 }} />
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn" onClick={() => void check()} disabled={!clientId.trim()}>Проверить</button>
-              <button className="btn primary" onClick={() => void login()} disabled={!clientId.trim() || code !== null}>Войти</button>
+              <button className="btn primary" onClick={() => void login()} disabled={!clientId.trim() || waiting !== null}>Войти через Microsoft</button>
             </div>
           </div>
         </div>
-        {code && (
+        {waiting && (
           <div className="row">
-            <div><b>Код: {code.userCode}</b><span className="hint">Откройте {code.url} (страница уже открыта в браузере), введите код и подтвердите вход</span></div>
-            <button className="btn" onClick={() => { void call('acc:msCancel'); setCode(null) }}>Отмена</button>
+            <div><b>Страница входа Microsoft открыта в браузере</b><span className="hint">Войдите в аккаунт и подтвердите доступ: лаунчер заметит вход сам. Если страница не открылась, нажмите «Открыть снова»</span></div>
+            <div className="ctl" style={{ display: 'flex', gap: 8 }}>
+              <button className="btn" onClick={() => window.open(waiting)}>Открыть снова</button>
+              <button className="btn" onClick={() => { void call('acc:msCancel'); setWaiting(null) }}>Отмена</button>
+            </div>
           </div>
         )}
         {error && <div className="row"><span className="muted" style={{ color: '#ff8a82' }}>{error}</span></div>}
