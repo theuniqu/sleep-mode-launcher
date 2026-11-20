@@ -95,3 +95,22 @@ describe.skipIf(!live)('живой Mojang', () => {
     expect(size.width).toBe(64)
   }, 30_000)
 })
+
+describe.skipIf(!live)('живое обновление', () => {
+  it('GitHub: находит быстрый файл для нашей версии Electron, скачивает и проверяет sha256', async () => {
+    const { check } = await import('../src/main/engine/updater')
+    const { downloadFile, hashFile } = await import('../src/main/engine/net')
+    const c = await check('theuniqu/sleep-mode-launcher', '2.0.0', '33.4.11')
+    expect(c.available).toBe(true)
+    expect(c.asset?.kind).toBe('asar')
+    const full = await check('theuniqu/sleep-mode-launcher', '2.0.0', '99.0.0') // другой Electron — полный установщик
+    expect(full.asset?.kind).toBe('exe')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sml-live-'))
+    try {
+      const file = path.join(dir, 'app.patch')
+      await downloadFile(c.asset!.url, file, { sha256: c.asset!.sha256!, verifyDisk: true })
+      expect(await hashFile(file, 'sha256')).toBe(c.asset!.sha256)
+      console.log('LIVE-UPD>>' + JSON.stringify({ version: c.version, asset: c.asset!.name, size: fs.statSync(file).size, fullAsset: full.asset?.name }) + '<<')
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  }, 60_000)
+})

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { GameState, Instance, Loader, PlayState, Progress, VersionList } from '@shared/ipc'
+import type { CrashAnalysis, GameState, Instance, Loader, PlayState, Progress, VersionList } from '@shared/ipc'
 import { call } from '../api'
 import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
 import { SkinViewer } from '../skin/SkinViewer'
+import { UpdateBanner } from '../components/UpdateBanner'
 import { SkinDialog } from '../skin/SkinDialog'
 import { STEVE_ID, useActiveSkin } from '../skin/useActiveSkin'
 
@@ -18,6 +19,7 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState('')
   const [skinDialog, setSkinDialog] = useState(false)
+  const [crash, setCrash] = useState<{ analysis: CrashAnalysis; instanceId: string | null; tail: string[] } | null>(null)
   const { skin, skins, accounts, reload: reloadSkin } = useActiveSkin()
   const activeAcc = accounts.list.find(a => a.id === accounts.active) ?? null
 
@@ -28,7 +30,11 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     const offP = window.api.on('mc:progress', setProgress)
     const offS = window.api.on('mc:status', s => {
       setGame({ busy: s.state !== 'exited', running: s.state === 'running', instanceId: s.instanceId })
-      if (s.state === 'exited') { setProgress(null); if (s.error) setError(s.error); else if (s.code && s.code !== 0) setError(`Игра завершилась с кодом ${s.code}`) }
+      if (s.state === 'exited') {
+        setProgress(null)
+        if (s.error) setError(s.error)
+        else if (s.code && s.code !== 0) { setError(`Игра завершилась с кодом ${s.code}`); if (s.analysis) setCrash({ analysis: s.analysis, instanceId: s.instanceId, tail: s.tail ?? [] }) }
+      }
     })
     return () => { offP(); offS() }
   }, [])
@@ -57,6 +63,7 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
   return (
     <>
+      <UpdateBanner />
       <div className="hero glass">
         <div>
           <div className="eyebrow">{selected ? 'Выбранная сборка' : 'Быстрый запуск'}</div>
@@ -85,6 +92,25 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           <button className="btn sm" onClick={() => setSkinDialog(true)}>Сменить скин</button>
         </div>
       </div>
+      {crash && (
+        <div className="panel glass" style={{ padding: 18, borderColor: '#ff8a82' }}>
+          <b>Игра завершилась с ошибкой</b>
+          {crash.analysis.summary && <div className="muted" style={{ marginTop: 4 }}>{crash.analysis.summary}</div>}
+          <ul style={{ margin: '10px 0 0', paddingLeft: 18 }}>{crash.analysis.hints.map(h => <li key={h} style={{ marginBottom: 4 }}>{h}</li>)}</ul>
+          {crash.analysis.suspects.length > 0 && (
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span className="muted">Возможно, виноваты моды:</span>
+              {crash.analysis.suspects.map(s => (
+                <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ flex: 1 }}>{s.name}{s.file ? ` · ${s.file}` : ''}</span>
+                  {s.file && crash.instanceId && <button className="btn sm" onClick={async () => { await call('mods:toggle', crash.instanceId!, s.file!); setCrash(null) }}>Отключить мод</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          <button className="btn sm" style={{ marginTop: 12 }} onClick={() => setCrash(null)}>Закрыть</button>
+        </div>
+      )}
       {skinDialog && <SkinDialog skins={skins} currentId={skin?.id ?? STEVE_ID} accountId={activeAcc?.id ?? null} onClose={changed => { setSkinDialog(false); if (changed) void reloadSkin() }} />}
       <div className="stats">
         <div className="stat glass"><label>Сборок</label><b>{instances.length}</b><small>{instances.filter(i => i.favorite).length} в избранном</small></div>

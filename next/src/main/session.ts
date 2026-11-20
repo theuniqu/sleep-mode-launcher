@@ -8,6 +8,9 @@ import * as loaders from './engine/loaders'
 import * as versions from './engine/versions'
 import * as backups from './engine/backups'
 import * as accountsSvc from './accounts'
+import * as crash from './engine/crash'
+import fs from 'node:fs'
+import path from 'node:path'
 
 type Send = <K extends keyof IpcEvents>(event: K, payload: IpcEvents[K]) => void
 
@@ -19,6 +22,21 @@ export class GameSession {
   constructor(private send: Send) {}
 
   state(): GameState { return { busy: this.job !== null, running: Boolean(this.job?.running), instanceId: this.job?.instanceId ?? null } }
+
+  /** Проверяет и докачивает файлы версии (Java, клиент, библиотеки, ресурсы, загрузчик) без запуска игры. */
+  async repair(req: PlayRequest): Promise<Result<{ repaired: true }>> {
+    if (this.job) return { ok: false, error: 'Уже идёт подготовка или игра запущена' }
+    const job: Job = { abort: new AbortController(), running: false, instanceId: req.instanceId }
+    this.job = job
+    this.send('mc:status', { state: 'preparing', instanceId: req.instanceId })
+    try {
+      await game.prepare(store.gameRoot(), { versionId: req.versionId, loader: req.loader, loaderVersion: req.loaderVersion, instanceId: req.instanceId ?? undefined, repair: true }, { signal: job.abort.signal, emit: p => this.send('mc:progress', p) })
+      return { ok: true, repaired: true }
+    } catch (e) { return { ok: false, error: (e as Error).name === 'AbortError' ? 'Отменено' : (e as Error).message } } finally {
+      this.job = null
+      this.send('mc:status', { state: 'exited', instanceId: req.instanceId, code: 0 })
+    }
+  }
 
   cancel(): boolean { if (!this.job || this.job.running) return false; this.job.abort.abort(); return true }
   stop(): boolean { if (!this.job?.proc) return false; this.job.proc.kill(); return true }
@@ -66,7 +84,17 @@ export class GameSession {
     this.job = null
     this.touch(job.instanceId, { playedMs: (this.instance(job.instanceId)?.playedMs ?? 0) + (Date.now() - startedAt) })
     const crashed = code !== 0 && code !== null // null — остановлено пользователем
-    this.send('mc:status', { state: 'exited', instanceId: job.instanceId, code, error, tail: crashed ? this.tail.slice(-25) : undefined })
+    let analysis: ReturnType<typeof crash.analyze> | null = null
+    if (crashed) {
+      try {
+        const gameDir = path.join(store.gameRoot(), 'instances', job.instanceId ?? 'default')
+        let modFiles: string[] = []
+        try { modFiles = fs.readdirSync(path.join(gameDir, 'mods')) } catch { /* папки модов нет */ }
+        try { fs.writeFileSync(path.join(store.gameRoot(), 'last-crash.txt'), this.tail.join('\n')) } catch { /* не критично */ }
+        analysis = crash.analyze(crash.collect(gameDir, startedAt) + '\n' + this.tail.join('\n'), { code, modFiles })
+      } catch { /* анализ — вспомогательная функция */ }
+    }
+    this.send('mc:status', { state: 'exited', instanceId: job.instanceId, code, error, tail: crashed ? this.tail.slice(-25) : undefined, analysis })
     const s = store.getSettings()
     const id = job.instanceId
     if (id && s.autoBackup) void backups.autoBackup(store.gameRoot(), id, s.backupKeep).then(made => { if (made.length) this.send('worlds:backup', { instanceId: id, made }) }).catch(() => undefined)

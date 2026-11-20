@@ -87,6 +87,16 @@ export interface PackExportResult { path: string; linked: number; inArchive: num
 
 export interface FetchedSkin { name: string; slim: boolean; data: string }
 
+export interface CrashSuspect { name: string; id: string; file?: string }
+export interface CrashAnalysis { summary: string; hints: string[]; suspects: CrashSuspect[] }
+export type DiagStatus = 'ok' | 'warn' | 'err'
+export interface DiagFix { type: 'repair'; versionId: string; loader: Loader; instanceId: string }
+export interface DiagItem { id: string; name: string; status: DiagStatus; detail: string; fix?: DiagFix }
+export type CleanCategory = 'versions' | 'libraries' | 'assets' | 'java' | 'cache'
+export interface CleanItem { cat: CleanCategory; label: string; path: string; size: number }
+export interface CleanScan { cats: Partial<Record<CleanCategory, { size: number; count: number }>>; total: number; items: CleanItem[] }
+export interface UpdateInfo { available: boolean; version: string; notes: string; kind: 'asar' | 'exe' | null; size: number }
+
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
 /** Каналы «запрос → ответ». */
@@ -99,6 +109,7 @@ export interface IpcChannels {
   'inst:save': { args: [draft: InstanceDraft]; result: Instance[] }
   'inst:delete': { args: [id: string]; result: Instance[] }
   'mc:play': { args: [req: PlayRequest]; result: Result<{ java: number }> }
+  'game:repair': { args: [req: PlayRequest]; result: Result<{ repaired: true }> }
   'mc:cancel': { args: []; result: boolean }
   'mc:stop': { args: []; result: boolean }
   'mc:state': { args: []; result: GameState }
@@ -129,6 +140,12 @@ export interface IpcChannels {
   'acc:msLogin': { args: []; result: Result<{ userCode: string; url: string }> }
   'acc:msCancel': { args: []; result: boolean }
   'acc:checkClient': { args: [clientId: string]; result: Result<Record<string, never>> | { ok: true } }
+  'diag:run': { args: []; result: Result<{ items: DiagItem[] }> }
+  'clean:scan': { args: []; result: Result<{ scan: CleanScan }> }
+  'clean:run': { args: [categories: CleanCategory[]]; result: Result<{ freed: number; removed: number }> }
+  'upd:check': { args: []; result: Result<{ info: UpdateInfo }> }
+  'upd:download': { args: []; result: Result<{ version: string }> }
+  'upd:apply': { args: []; result: Result<{ version: string }> }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }
@@ -142,7 +159,7 @@ export interface IpcEvents {
   'worlds:backup': { instanceId: string; made: string[] }
   'mods:progress': Progress
   'mc:progress': Progress
-  'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null; code?: number | null; error?: string; tail?: string[]; ram?: { mb: number; note: string | null } }
+  'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null; code?: number | null; error?: string; tail?: string[]; analysis?: CrashAnalysis | null; ram?: { mb: number; note: string | null } }
   'upd:progress': { got: number; total: number; pct: number }
 }
 

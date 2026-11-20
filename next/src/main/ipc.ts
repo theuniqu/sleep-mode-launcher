@@ -11,6 +11,9 @@ import * as modrinth from './engine/modrinth'
 import * as backups from './engine/backups'
 import * as packs from './engine/packs'
 import * as accountsSvc from './accounts'
+import * as diag from './engine/diag'
+import * as clean from './engine/clean'
+import { UpdateService } from './update'
 import * as ms from './engine/msauth'
 import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
@@ -32,7 +35,7 @@ function sanitizeSettings(patch: Partial<Settings>): Partial<Settings> {
 
 const accountList = accountsSvc.publicList
 
-export function registerIpc(getWindow: () => BrowserWindow | null): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void } {
+export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => void = () => app.quit()): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void } {
   const send = <K extends EventName>(event: K, payload: IpcEvents[K]) => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload) }
   const session = new GameSession(send)
   const guard = async <T extends object>(fn: () => Promise<T>): Promise<{ ok: true } & T | { ok: false; error: string }> => {
@@ -56,8 +59,21 @@ export function registerIpc(getWindow: () => BrowserWindow | null): { send<K ext
     store.instances.write([...list, instance])
     return { instance, ...res }
   }
+  const updates = new UpdateService(send, quit)
+  const cleanTargets = (): clean.CleanTarget[] => {
+    const s = store.getSettings()
+    const t: clean.CleanTarget[] = store.instances.read().map(i => ({ version: i.mc, loader: i.loader }))
+    if (s.selectedVersion) t.push({ version: s.selectedVersion, loader: s.selectedLoader })
+    return t
+  }
   const skinList = () => store.skins.read()
   const handlers: Handlers = {
+    'diag:run': () => guard(async () => ({ items: await diag.run(store.gameRoot(), store.instances.read().map(i => ({ id: i.id, name: i.name, mc: i.mc, loader: i.loader }))) })),
+    'clean:scan': () => guard(async () => ({ scan: await clean.scan(store.gameRoot(), cleanTargets()) })),
+    'clean:run': (categories) => guard(() => clean.run(store.gameRoot(), cleanTargets(), categories)),
+    'upd:check': () => guard(async () => ({ info: await updates.check() })),
+    'upd:download': () => guard(() => updates.download()),
+    'upd:apply': () => guard(() => updates.apply()),
     'skins:list': () => skinList(),
     'skins:add': (name, data, slim) => guard(async () => {
       parseSkinPng(data)
@@ -117,6 +133,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): { send<K ext
     'mods:updates': (id) => guard(async () => { const inst = instOf(validId(id)); return { updates: await mods.checkUpdates(store.gameRoot(), id, { loader: inst.loader, mc: inst.mc }) } }),
     'mods:update': (id, file, update) => guard(async () => ({ file: await mods.applyUpdate(store.gameRoot(), validId(id), file, update) })),
     'mc:play': (req) => session.play(req),
+    'game:repair': (req) => session.repair(req),
     'mc:cancel': () => session.cancel(),
     'mc:stop': () => session.stop(),
     'mc:state': () => session.state(),

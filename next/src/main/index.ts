@@ -55,7 +55,7 @@ function createTray(): void {
 }
 
 void app.whenReady().then(() => {
-  registerIpc(() => win)
+  registerIpc(() => win, () => { quitting = true; app.quit() })
   createTray()
   createWindow()
 })

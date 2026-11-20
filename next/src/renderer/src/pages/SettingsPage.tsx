@@ -1,6 +1,8 @@
 import { ACCENTS, THEMES, themeGradient } from '../theme'
 import { useSettings } from '../useSettings'
 import { AccountsPanel } from '../components/AccountsPanel'
+import { Maintenance } from '../components/Maintenance'
+import { UpdateBanner } from '../components/UpdateBanner'
 import type { LowPower } from '@shared/ipc'
 
 export function SettingsPage() {
@@ -36,6 +38,8 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+      <div className="section-title">Обновления лаунчера</div>
+      <div className="panel glass"><UpdateBanner compact /></div>
       <div className="section-title">Производительность</div>
       <div className="panel glass">
         <div className="row"><div><b>Режим для слабых ПК</b><span className="hint">Без размытия, теней и анимаций. «Авто» включается на слабых компьютерах</span></div>
@@ -47,6 +51,7 @@ export function SettingsPage() {
           <label className="switch"><input type="checkbox" checked={s.animations} onChange={e => void save({ animations: e.target.checked })} /><i /></label>
         </div>
       </div>
+      <Maintenance />
     </>
   )
 }
