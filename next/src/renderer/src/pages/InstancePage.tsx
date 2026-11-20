@@ -6,7 +6,7 @@ import type { PageId } from '../components/Sidebar'
 import { InstanceTools } from '../components/InstanceTools'
 import { Shots } from './Shots'
 import { Range } from '../components/Range'
-import { COVER_NAMES, ICON_NAMES, LOADER_NAMES, ago, coverFor, coverUrl, iconFor, iconUrl, playtime } from '../instanceArt'
+import { ICON_NAMES, LOADER_NAMES, ago, iconFor, iconUrl, playtime } from '../instanceArt'
 
 type Tab = 'overview' | 'mods' | 'worlds' | 'resources' | 'settings' | 'shots'
 const TABS: { id: Tab; title: string }[] = [{ id: 'overview', title: 'Обзор' }, { id: 'mods', title: 'Моды' }, { id: 'worlds', title: 'Миры' }, { id: 'resources', title: 'Ресурсы' }, { id: 'settings', title: 'Настройки' }, { id: 'shots', title: 'Скриншоты' }]
@@ -25,7 +25,7 @@ export function InstancePage({ inst, onBack, onNavigate, onChange }: Props) {
   return (
     <>
       <div className="i-head glass">
-        <div className="cover" style={{ backgroundImage: `url("${coverUrl(inst)}")` }} />
+        <b className="ver-big">{inst.mc.split('.').slice(0, 2).join('.')}</b>
         <img className="ico" src={iconUrl(inst)} alt="" />
         <div className="grow">
           <button className="btn sm" style={{ marginBottom: 10 }} onClick={onBack}>← Сборки</button>
@@ -124,7 +124,7 @@ function Resources({ inst }: { inst: Instance }) {
 }
 
 function InstSettings({ inst, onChange }: { inst: Instance; onChange: (l: Instance[]) => void }) {
-  const [d, setD] = useState({ name: inst.name, notes: inst.notes ?? '', icon: inst.icon ?? 'cube', cover: inst.cover ?? '', favorite: Boolean(inst.favorite), loader: inst.loader, loaderVersion: inst.loaderVersion ?? '', ramMb: inst.ramMb ?? 0, javaPath: inst.javaPath ?? '', jvmArgs: inst.jvmArgs ?? '' })
+  const [d, setD] = useState({ name: inst.name, notes: inst.notes ?? '', icon: inst.icon ?? 'cube', favorite: Boolean(inst.favorite), loader: inst.loader, loaderVersion: inst.loaderVersion ?? '', ramMb: inst.ramMb ?? 0, javaPath: inst.javaPath ?? '', jvmArgs: inst.jvmArgs ?? '' })
   const [lv, setLv] = useState<LoaderVersionEntry[]>([])
   const [status, setStatus] = useState<{ text: string; err: boolean } | null>(null)
   const [rec, setRec] = useState<{ profile: GfxProfile; ramGb: number; cores: number } | null>(null)
@@ -139,7 +139,7 @@ function InstSettings({ inst, onChange }: { inst: Instance; onChange: (l: Instan
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD(p => ({ ...p, [k]: v }))
   const submit = async () => {
     try {
-      onChange(await call('inst:save', { id: inst.id, name: d.name, mc: inst.mc, notes: d.notes, icon: d.icon, cover: d.cover || undefined, favorite: d.favorite, loader: d.loader, loaderVersion: d.loader === inst.loader ? d.loaderVersion || undefined : undefined, ramMb: d.ramMb || undefined, javaPath: d.javaPath.trim() || undefined, jvmArgs: d.jvmArgs.trim() || undefined }))
+      onChange(await call('inst:save', { id: inst.id, name: d.name, mc: inst.mc, notes: d.notes, icon: d.icon, favorite: d.favorite, loader: d.loader, loaderVersion: d.loader === inst.loader ? d.loaderVersion || undefined : undefined, ramMb: d.ramMb || undefined, javaPath: d.javaPath.trim() || undefined, jvmArgs: d.jvmArgs.trim() || undefined }))
       setStatus({ text: 'Сохранено', err: false })
     } catch (e) { setStatus({ text: msg(e), err: true }) }
   }
@@ -155,9 +155,6 @@ function InstSettings({ inst, onChange }: { inst: Instance; onChange: (l: Instan
         <div className="row"><div><b>Заметка</b><span className="hint">Видна на странице сборки</span></div><input className="field" style={{ width: 280 }} maxLength={300} value={d.notes} onChange={e => set('notes', e.target.value)} /></div>
         <div className="row"><div><b>В избранное</b></div><label className="switch"><input type="checkbox" checked={d.favorite} onChange={e => set('favorite', e.target.checked)} /><i /></label></div>
         <div className="row" style={{ alignItems: 'flex-start' }}><div><b>Иконка</b></div><div className="icon-pick" style={{ width: 360 }}>{ICON_NAMES.map(n => <button type="button" key={n} className={n === d.icon ? 'on' : ''} onClick={() => set('icon', n)}><img src={iconFor(n)} alt={n} /></button>)}</div></div>
-        <div className="row"><div><b>Обложка</b></div><div className="cover-pick" style={{ width: 360 }}>
-          <button type="button" className={d.cover === '' ? 'on' : ''} onClick={() => set('cover', '')} style={{ background: 'var(--field)', color: 'var(--muted)', fontSize: 12 }}>Авто</button>
-          {COVER_NAMES.map(n => <button type="button" key={n} className={n === d.cover ? 'on' : ''} style={{ backgroundImage: `url("${coverFor(n)}")` }} onClick={() => set('cover', n)} />)}</div></div>
       </div>
       <div className="panel glass">
         <div className="row"><div><b>Загрузчик модов</b><span className="hint">Версия игры: Minecraft {inst.mc}</span></div>

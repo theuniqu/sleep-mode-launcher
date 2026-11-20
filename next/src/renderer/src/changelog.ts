@@ -1,6 +1,11 @@
 /* Список изменений Sleep Mode Launcher. Новые записи добавляются сверху. */
 export interface ChangelogEntry { version: string; date: string; added: string[]; improved: string[]; fixed: string[] }
 
+export type ChangeKind = 'added' | 'improved' | 'fixed'
+export const KIND_LABEL: Record<ChangeKind, string> = { added: 'Добавлено', improved: 'Улучшено', fixed: 'Исправлено' }
+/** Главный тип записи: что в ней важнее всего (новое, затем улучшения, затем исправления). */
+export const kindOf = (c: ChangelogEntry): ChangeKind => (c.added.length ? 'added' : c.improved.length ? 'improved' : 'fixed')
+
 export const CHANGELOG: ChangelogEntry[] = [
   {
     version: '3.0.2', date: '2026-11-20',

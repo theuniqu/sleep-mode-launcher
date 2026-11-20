@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SettingsProvider } from './useSettings'
+import { PlayProvider, usePlay } from './play'
 import { Sidebar, type PageId } from './components/Sidebar'
+import { TopBar } from './components/TopBar'
+import { Footer } from './components/Footer'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { SettingsPage } from './pages/SettingsPage'
@@ -9,14 +12,17 @@ import { News } from './pages/News'
 import { ModsPage } from './pages/ModsPage'
 
 export function App() {
-  return <SettingsProvider><Shell /></SettingsProvider>
+  return <SettingsProvider><PlayProvider><Shell /></PlayProvider></SettingsProvider>
 }
 
 function Shell() {
   const [page, setPage] = useState<PageId>('home')
+  const { reloadInstances } = usePlay()
+  useEffect(reloadInstances, [page, reloadInstances])
   return (
     <>
       <Sidebar page={page} onNavigate={setPage} />
+      <TopBar page={page} onNavigate={setPage} />
       <main className="content">
         <div id="view" key={page}>
           {page === 'home' && <Home onNavigate={setPage} />}
@@ -27,6 +33,7 @@ function Shell() {
           {page === 'news' && <News onNavigate={setPage} />}
         </div>
       </main>
+      <Footer onNavigate={setPage} />
     </>
   )
 }

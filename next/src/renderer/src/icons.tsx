@@ -8,7 +8,12 @@ const PATHS = {
   search: 'M10 4a6 6 0 104.5 10l4.3 4.3 1.4-1.4-4.3-4.3A6 6 0 0010 4zm0 2a4 4 0 110 8 4 4 0 010-8z',
   plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
   play: 'M8 5.5v13l11-6.5z',
-  trash: 'M6 7h12l-1 13H7zM9 3h6l1 2H8z'
+  trash: 'M6 7h12l-1 13H7zM9 3h6l1 2H8z',
+  pin: 'M12 2a7 7 0 00-7 7c0 5.2 7 13 7 13s7-7.800 7-13a7 7 0 00-7-7zm0 9.500A2.500 2.500 0 119.500 9 2.500 2.500 0 0112 11.500z',
+  check: 'M12 3a9 9 0 100 18 9 9 0 000-18zm-1.200 12.400L7 11.600l1.200-1.200 2.600 2.600 5-5 1.200 1.200z',
+  java: 'M5 4h12v8a6 6 0 01-12 0zm12 1.500h1.500a2.500 2.500 0 010 5H17V9h1.500a1 1 0 000-2H17zM5 19h12v2H5z',
+  memory: 'M3 7h18v10H3zm2 2v6h14V9zm2 1h2v4H7zm4 0h2v4h-2zm4 0h2v4h-2z',
+  bell: 'M12 3a6 6 0 00-6 6v4l-2 3h16l-2-3V9a6 6 0 00-6-6zm-2 15h4a2 2 0 01-4 0z'
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Instance, Loader, VersionList } from '@shared/ipc'
 import { call } from '../api'
-import { COVER_NAMES, ICON_NAMES, LOADER_NAMES, coverFor, iconFor } from '../instanceArt'
+import { ICON_NAMES, LOADER_NAMES, iconFor } from '../instanceArt'
 
 const LOADERS = Object.keys(LOADER_NAMES) as Loader[]
 
@@ -12,7 +12,6 @@ export function InstanceDialog({ versions, onClose, onCreated }: { versions: Ver
   const [snapshots, setSnapshots] = useState(false)
   const [loader, setLoader] = useState<Loader>('vanilla')
   const [icon, setIcon] = useState('cube')
-  const [cover, setCover] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (!mc && versions) setMc(versions.latest.release) }, [versions, mc])
@@ -26,7 +25,7 @@ export function InstanceDialog({ versions, onClose, onCreated }: { versions: Ver
         if (!r.ok) throw new Error(r.error)
         if (!r.versions.length) throw new Error(`${LOADER_NAMES[loader]} недоступен для Minecraft ${mc}`)
       }
-      onCreated(await call('inst:save', { name, mc, loader, icon, cover: cover || undefined }))
+      onCreated(await call('inst:save', { name, mc, loader, icon }))
       onClose()
     } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
@@ -44,11 +43,6 @@ export function InstanceDialog({ versions, onClose, onCreated }: { versions: Ver
         <label className="row" style={{ marginTop: 10, cursor: 'pointer', padding: 0 }}><span className="muted">Показать снапшоты</span><span className="switch"><input type="checkbox" checked={snapshots} onChange={e => setSnapshots(e.target.checked)} /><i /></span></label>
         <label className="lbl">Иконка</label>
         <div className="icon-pick">{ICON_NAMES.map(n => <button type="button" key={n} className={n === icon ? 'on' : ''} onClick={() => setIcon(n)}><img src={iconFor(n)} alt={n} /></button>)}</div>
-        <label className="lbl">Обложка</label>
-        <div className="cover-pick">
-          <button type="button" className={cover === '' ? 'on' : ''} onClick={() => setCover('')} style={{ background: 'var(--field)', color: 'var(--muted)', fontSize: 12 }}>Авто</button>
-          {COVER_NAMES.map(n => <button type="button" key={n} className={n === cover ? 'on' : ''} style={{ backgroundImage: `url("${coverFor(n)}")` }} onClick={() => setCover(n)} />)}
-        </div>
         {error && <div className="muted" style={{ color: '#ff8a82', marginTop: 12 }}>{error}</div>}
         <div className="sheet-actions"><button type="button" className="btn" onClick={onClose}>Отмена</button><button type="submit" className="btn primary" disabled={!name.trim() || !mc || busy}>{busy ? 'Проверка…' : 'Создать'}</button></div>
       </form>
