@@ -1,0 +1,72 @@
+// Аккаунты: офлайн и Microsoft. Сессии Minecraft кэшируются в памяти, refresh-токен хранится зашифрованным.
+import crypto from 'node:crypto'
+import type { Account, AccountList, AuthDone } from '@shared/ipc'
+import * as store from './store'
+import * as ms from './engine/msauth'
+import type { AuthSession } from './engine/launch'
+
+const sessionCache = new Map<string, ms.McProfile>()
+
+export const publicList = (): AccountList => ({ active: store.getSettings().activeAccount, list: store.accounts.read().map(({ refresh: _secret, ...a }): Account => a) })
+
+export function addOffline(name: string): AccountList {
+  const n = name.replace(/[^\w]/g, '').slice(0, 16)
+  if (n.length < 3) throw new Error('Ник: от 3 до 16 символов (латиница, цифры, _)')
+  const acc: store.StoredAccount = { id: crypto.randomUUID(), type: 'offline', name: n }
+  store.accounts.write([...store.accounts.read(), acc])
+  if (!store.getSettings().activeAccount) store.patchSettings({ activeAccount: acc.id })
+  return publicList()
+}
+
+export function remove(id: string): AccountList {
+  store.accounts.write(store.accounts.read().filter(a => a.id !== id))
+  sessionCache.delete(id)
+  if (store.getSettings().activeAccount === id) store.patchSettings({ activeAccount: store.accounts.read()[0]?.id ?? null })
+  return publicList()
+}
+
+export function setActive(id: string): AccountList { store.patchSettings({ activeAccount: id }); return publicList() }
+export function setSkin(accountId: string, skinId: string | null): AccountList {
+  store.accounts.write(store.accounts.read().map(a => (a.id === accountId ? { ...a, skinId } : a)))
+  return publicList()
+}
+
+/** Сессия Minecraft для запуска: для Microsoft-аккаунта обновляется по refresh-токену, для офлайн — null. */
+export async function resolveAuth(acc: store.StoredAccount | null): Promise<AuthSession | null> {
+  if (!acc || acc.type !== 'microsoft') return null
+  const cached = sessionCache.get(acc.id)
+  if (cached && cached.expiresAt > Date.now()) return cached
+  const clientId = store.getSettings().msClientId
+  if (!clientId) throw new Error('Не указан Client ID для входа через Microsoft')
+  const refreshToken = store.unseal(acc.refresh)
+  if (!refreshToken) throw new Error('Сессия истекла, войдите в аккаунт заново')
+  const t = await ms.refresh(clientId, refreshToken)
+  const mc = await ms.minecraftLogin(t.access_token)
+  if (t.refresh_token) store.accounts.write(store.accounts.read().map(a => (a.id === acc.id ? { ...a, refresh: store.seal(t.refresh_token) } : a)))
+  sessionCache.set(acc.id, mc)
+  return mc
+}
+
+let loginAbort: AbortController | null = null
+
+/** Запускает вход: возвращает код и адрес сразу, итог приходит событием auth:done. */
+export async function startLogin(openUrl: (url: string) => void, done: (r: AuthDone) => void): Promise<{ userCode: string; url: string }> {
+  const clientId = store.getSettings().msClientId
+  if (!clientId) throw new Error('Сначала укажите Client ID приложения Azure (Настройки → Профили)')
+  const dc = await ms.startDeviceCode(clientId)
+  openUrl(dc.url)
+  const abort = (loginAbort = new AbortController())
+  void (async () => {
+    try {
+      const t = await ms.pollDeviceCode(clientId, dc, abort.signal)
+      const mc = await ms.minecraftLogin(t.access_token)
+      const acc: store.StoredAccount = { id: crypto.randomUUID(), type: 'microsoft', name: mc.name, uuid: mc.uuid, refresh: store.seal(t.refresh_token) }
+      store.accounts.write([...store.accounts.read().filter(x => x.uuid !== mc.uuid), acc])
+      sessionCache.set(acc.id, mc)
+      store.patchSettings({ activeAccount: acc.id })
+      done({ ok: true, ...publicList() })
+    } catch (e) { done({ ok: false, error: abort.signal.aborted ? 'Отменено' : (e as Error).message }) }
+  })()
+  return { userCode: dc.userCode, url: dc.url }
+}
+export function cancelLogin(): boolean { loginAbort?.abort(); return true }

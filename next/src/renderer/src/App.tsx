@@ -1,0 +1,32 @@
+import { useState } from 'react'
+import { SettingsProvider } from './useSettings'
+import { Sidebar, type PageId } from './components/Sidebar'
+import { Home } from './pages/Home'
+import { Library } from './pages/Library'
+import { SettingsPage } from './pages/SettingsPage'
+import { Shots } from './pages/Shots'
+import { News } from './pages/News'
+import { ModsPage } from './pages/ModsPage'
+
+export function App() {
+  return <SettingsProvider><Shell /></SettingsProvider>
+}
+
+function Shell() {
+  const [page, setPage] = useState<PageId>('home')
+  return (
+    <>
+      <Sidebar page={page} onNavigate={setPage} />
+      <main className="content">
+        <div id="view" key={page}>
+          {page === 'home' && <Home onNavigate={setPage} />}
+          {page === 'library' && <Library onNavigate={setPage} />}
+          {page === 'settings' && <SettingsPage />}
+          {page === 'mods' && <ModsPage />}
+          {page === 'shots' && <Shots />}
+          {page === 'news' && <News onNavigate={setPage} />}
+        </div>
+      </main>
+    </>
+  )
+}

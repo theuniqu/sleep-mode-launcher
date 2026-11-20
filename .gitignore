@@ -15,3 +15,6 @@ assets/_oldwp/
 assets/wallpapers-sheet.png
 discord-app-icon.png
 *.log
+next/node_modules/
+next/out/
+next/dist/
