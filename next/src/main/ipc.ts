@@ -3,6 +3,7 @@ import { app, dialog, ipcMain, nativeImage, shell, type BrowserWindow } from 'el
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import * as shots from './engine/shots'
+import * as instances from './engine/instances'
 import { Presence } from './presence'
 import { validAppId } from './engine/discord'
 import os from 'node:os'
@@ -183,13 +184,30 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       const list = store.instances.read().slice()
       const idx = draft.id ? list.findIndex(x => x.id === draft.id) : -1
       if (draft.id && idx < 0) throw new Error('Сборка не найдена')
-      const name = draft.name.trim().slice(0, 40)
-      if (!name) throw new Error('Введите название сборки')
-      if (idx >= 0) list[idx] = { ...list[idx]!, ...draft, name }
-      else list.push({ loader: 'vanilla', created: Date.now(), lastPlayed: null, playedMs: 0, ...draft, name, id: crypto.randomUUID() } as Instance)
+      if (idx >= 0) {
+        const old = list[idx]!
+        // версию игры и загрузчик у существующей сборки без явной просьбы не меняем; null в черновике означает «сбросить»
+        list[idx] = { ...old, ...instances.normalize(draft, old) }
+      } else list.push({ created: Date.now(), lastPlayed: null, playedMs: 0, ...instances.normalize(draft), id: crypto.randomUUID() })
       return store.instances.write(list)
     },
-    'inst:delete': (id) => store.instances.write(store.instances.read().filter(x => x.id !== id)),
+    'inst:duplicate': (id) => store.instances.write(instances.duplicate(store.gameRoot(), store.instances.read(), validId(id), Date.now(), crypto.randomUUID())),
+    'inst:delete': (id, withFiles) => {
+      validId(id)
+      if (withFiles) instances.removeFiles(store.gameRoot(), id)
+      return store.instances.write(store.instances.read().filter(x => x.id !== id))
+    },
+    'inst:openFolder': (id) => { void shell.openPath(instances.openDir(store.gameRoot(), validId(id))); return true },
+    'res:list': (id) => guard(async () => ({ resourcepack: instances.listRes(store.gameRoot(), validId(id), 'resourcepack'), shader: instances.listRes(store.gameRoot(), id, 'shader') })),
+    'res:remove': (id, kind, file) => guard(async () => { instances.removeRes(store.gameRoot(), validId(id), kind, file); return { removed: true as const } }),
+    'gfx:recommend': () => instances.recommend(),
+    'gfx:apply': (id, profile) => guard(async () => {
+      validId(id)
+      const st = session.state()
+      if (st.running && st.instanceId === id) throw new Error('Закройте игру: она перезапишет настройки при выходе')
+      const params = instances.applyProfile(store.gameRoot(), id, profile)
+      return { params, instances: store.instances.write(store.instances.read().map(x => (x.id === id ? { ...x, gfx: profile } : x))) }
+    }),
     'acc:list': accountList,
     'acc:addOffline': (name) => accountsSvc.addOffline(name),
     'acc:setActive': (id) => accountsSvc.setActive(id),

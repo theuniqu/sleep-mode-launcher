@@ -20,7 +20,7 @@ function Shell() {
       <main className="content">
         <div id="view" key={page}>
           {page === 'home' && <Home onNavigate={setPage} />}
-          {page === 'library' && <Library />}
+          {page === 'library' && <Library onNavigate={setPage} />}
           {page === 'settings' && <SettingsPage />}
           {page === 'mods' && <ModsPage />}
           {page === 'shots' && <Shots />}

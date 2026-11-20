@@ -42,6 +42,9 @@ export type VersionType = 'release' | 'snapshot' | 'old_beta' | 'old_alpha'
 export interface VersionEntry { id: string; type: VersionType; releaseTime: string }
 export interface VersionList { offline: boolean; latest: { release: string; snapshot: string }; versions: VersionEntry[] }
 
+export type GfxProfile = 'low' | 'medium' | 'max'
+export interface ResEntry { file: string; size: number; dir: boolean }
+
 export interface Instance {
   id: string
   name: string
@@ -54,6 +57,8 @@ export interface Instance {
   ramMb?: number
   jvmArgs?: string
   javaPath?: string
+  gfx?: GfxProfile
+  notes?: string
   created: number
   lastPlayed: number | null
   playedMs: number
@@ -116,7 +121,13 @@ export interface IpcChannels {
   'versions:list': { args: [force?: boolean]; result: Result<VersionList> }
   'inst:list': { args: []; result: Instance[] }
   'inst:save': { args: [draft: InstanceDraft]; result: Instance[] }
-  'inst:delete': { args: [id: string]; result: Instance[] }
+  'inst:delete': { args: [id: string, withFiles?: boolean]; result: Instance[] }
+  'inst:duplicate': { args: [id: string]; result: Instance[] }
+  'inst:openFolder': { args: [id: string]; result: boolean }
+  'res:list': { args: [instId: string]; result: Result<{ resourcepack: ResEntry[]; shader: ResEntry[] }> }
+  'res:remove': { args: [instId: string, kind: 'shader' | 'resourcepack', file: string]; result: Result<{ removed: true }> }
+  'gfx:recommend': { args: []; result: { profile: GfxProfile; ramGb: number; cores: number } }
+  'gfx:apply': { args: [instId: string, profile: GfxProfile]; result: Result<{ params: number; instances: Instance[] }> }
   'mc:play': { args: [req: PlayRequest]; result: Result<{ java: number }> }
   'game:repair': { args: [req: PlayRequest]; result: Result<{ repaired: true }> }
   'mc:cancel': { args: []; result: boolean }

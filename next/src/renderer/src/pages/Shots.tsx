@@ -26,10 +26,10 @@ function Thumb({ shot }: { shot: ShotEntry }) {
 }
 
 /** Галерея скриншотов всех сборок с фильтром и просмотром во весь экран. */
-export function Shots() {
+export function Shots({ only }: { only?: string } = {}) {
   const [shots, setShots] = useState<ShotEntry[] | null>(null)
   const [instances, setInstances] = useState<Instance[]>([])
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(only ?? '')
   const [open, setOpen] = useState<number | null>(null)
   const [src, setSrc] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -69,7 +69,7 @@ export function Shots() {
   const used = new Set((shots ?? []).map(s => s.instanceId))
   return (
     <>
-      <div className="page-head">
+      <div className="page-head" style={only ? { display: 'none' } : undefined}>
         <h2 className="title">Скриншоты</h2>
         <div className="head-tools" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span className="muted">{visible.length} скриншотов</span>

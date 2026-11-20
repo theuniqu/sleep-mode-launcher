@@ -61,7 +61,7 @@ function createWindow(): void {
   if (shotFile) {
     win.webContents.once('did-finish-load', () => setTimeout(() => { void (async () => {
       const w = win; if (!w) return
-      const evalCode = process.env['SML_EVAL']; if (evalCode) { await w.webContents.executeJavaScript(evalCode); await new Promise(r => setTimeout(r, Number(process.env['SML_WAIT'] ?? 1500))) }
+      const evalCode = process.env['SML_EVAL']; if (evalCode) { try { await w.webContents.executeJavaScript(evalCode) } catch (e) { fs.writeFileSync(shotFile + '.err.txt', String(e)) } await new Promise(r => setTimeout(r, Number(process.env['SML_WAIT'] ?? 1500))) }
       const probe = process.env['SML_PROBE']; if (probe) fs.writeFileSync(shotFile + '.txt', String(await w.webContents.executeJavaScript(probe)))
       w.webContents.invalidate(); await new Promise(r => setTimeout(r, 400))
       fs.writeFileSync(shotFile, (await w.webContents.capturePage()).toPNG()); quitting = true; app.quit()
