@@ -12,6 +12,9 @@ let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
 
+// Инструмент разработки: отдельная папка данных (переживает перезапуск через скрипт обновления, где аргументы теряются)
+if (process.env['SML_USERDATA']) app.setPath('userData', process.env['SML_USERDATA'])
+
 // Удаление программы (вызывается из «Приложений» Windows): убирает ярлыки, запись в реестре и папку программы.
 const UNINSTALL = process.argv.includes('--uninstall')
 if (UNINSTALL) {

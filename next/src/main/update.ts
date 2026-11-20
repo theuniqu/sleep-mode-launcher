@@ -58,7 +58,7 @@ export class UpdateService {
       const cur = path.join(path.dirname(exe), 'resources', 'app.asar')
       const script = path.join(app.getPath('userData'), 'updates', 'apply.cmd')
       fs.mkdirSync(path.dirname(script), { recursive: true })
-      fs.writeFileSync(script, buildSwapScript(cur, p.file, exe))
+      fs.writeFileSync(script, buildSwapScript(cur, p.file, exe, process.pid))
       spawn('cmd.exe', ['/c', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
     } else {
       // Полный установщик: /S — без окон, --updated — ставится поверх, --force-run — запустить после установки
