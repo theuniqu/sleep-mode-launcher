@@ -24,7 +24,7 @@ window.addEventListener('unhandledrejection', (e) => { console.error('UI rejecti
 
 (async function init() {
   SML.S = await api('settings:get');
-  if (!WALLPAPERS.includes(SML.S.wallpaper) || ['#7B83FF', '#3DDC97'].includes(String(SML.S.accent).toUpperCase())) { SML.S = await api('settings:set', { wallpaper: WALLPAPERS.includes(SML.S.wallpaper) ? SML.S.wallpaper : 'night', accent: ['#7B83FF', '#3DDC97'].includes(String(SML.S.accent).toUpperCase()) ? '#B6F23C' : SML.S.accent, themePreset: null }); }
+  if (!WALLPAPERS.includes(SML.S.wallpaper) || ['#7B83FF', '#3DDC97', '#B6F23C'].includes(String(SML.S.accent).toUpperCase())) { SML.S = await api('settings:set', { wallpaper: WALLPAPERS.includes(SML.S.wallpaper) ? SML.S.wallpaper : 'night', accent: ['#7B83FF', '#3DDC97', '#B6F23C'].includes(String(SML.S.accent).toUpperCase()) ? '#D2A6D4' : SML.S.accent, themePreset: null }); }
   applyAppearance();
   await Promise.all([loadInstances(), loadAccounts(), loadSkins()]);
   buildSidebar(); go('home', {}, { replace: true });

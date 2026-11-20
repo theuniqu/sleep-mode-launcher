@@ -1,13 +1,13 @@
 /* Настройки: оформление, язык, память, пути, JVM, Java Manager, ключи API, диск. */
 const THEMES = [
-  { id: 'night', name: 'Ночной лес', theme: 'dark', wallpaper: 'night', accent: '#B6F23C' },
+  { id: 'night', name: 'Ночной лес', theme: 'dark', wallpaper: 'night', accent: '#D2A6D4' },
   { id: 'dawn', name: 'Рассвет', theme: 'dark', wallpaper: 'dawn', accent: '#FFB454' },
   { id: 'nether', name: 'Незер', theme: 'dark', wallpaper: 'nether', accent: '#FF6A3D' },
   { id: 'end', name: 'Энд', theme: 'dark', wallpaper: 'end', accent: '#B388FF' },
   { id: 'deep', name: 'Глубокая тьма', theme: 'dark', wallpaper: 'deep', accent: '#3FD0FF' },
   { id: 'taiga', name: 'Тайга', theme: 'dark', wallpaper: 'taiga', accent: '#9FD8FF' }
 ];
-const ACCENTS = ['#B6F23C', '#FFB454', '#FF6A3D', '#B388FF', '#3FD0FF', '#9FD8FF'];
+const ACCENTS = ['#D2A6D4', '#FFB454', '#FF6A3D', '#B388FF', '#3FD0FF', '#9FD8FF'];
 function applyAppearance() {
   const S = SML.S, dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.body.dataset.theme = dark ? 'dark' : 'light';
