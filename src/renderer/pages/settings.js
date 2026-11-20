@@ -1,24 +1,27 @@
 /* Настройки: оформление, язык, память, пути, JVM, Java Manager, ключи API, диск. */
 const THEMES = [
-  { id: 'night', name: 'Ночной лес', theme: 'dark', wallpaper: 'night', accent: '#D2A6D4' },
-  { id: 'dawn', name: 'Рассвет', theme: 'dark', wallpaper: 'dawn', accent: '#FFB454' },
-  { id: 'nether', name: 'Незер', theme: 'dark', wallpaper: 'nether', accent: '#FF6A3D' },
-  { id: 'end', name: 'Энд', theme: 'dark', wallpaper: 'end', accent: '#B388FF' },
-  { id: 'deep', name: 'Глубокая тьма', theme: 'dark', wallpaper: 'deep', accent: '#3FD0FF' },
-  { id: 'taiga', name: 'Тайга', theme: 'dark', wallpaper: 'taiga', accent: '#9FD8FF' }
+  { id: 'helios', name: 'Helios', theme: 'dark', accent: '#D2A6D4', hue: 300, sat: 8 },
+  { id: 'night', name: 'Ночной лес', theme: 'dark', accent: '#5FE3A0', hue: 150, sat: 16 },
+  { id: 'dawn', name: 'Рассвет', theme: 'dark', accent: '#FFB454', hue: 22, sat: 18 },
+  { id: 'nether', name: 'Незер', theme: 'dark', accent: '#FF6A3D', hue: 4, sat: 24 },
+  { id: 'end', name: 'Энд', theme: 'dark', accent: '#B388FF', hue: 265, sat: 20 },
+  { id: 'deep', name: 'Глубокая тьма', theme: 'dark', accent: '#3FD0FF', hue: 200, sat: 20 },
+  { id: 'taiga', name: 'Тайга', theme: 'dark', accent: '#9FD8FF', hue: 212, sat: 14 },
+  { id: 'graphite', name: 'Графит', theme: 'dark', accent: '#E8E8EC', hue: 0, sat: 0 }
 ];
+const themeBg = (h, s) => `linear-gradient(135deg, hsl(${h} ${Math.max(s, 10)}% 44%), hsl(${h} ${s}% 12%))`;
 const ACCENTS = ['#D2A6D4', '#FFB454', '#FF6A3D', '#B388FF', '#3FD0FF', '#9FD8FF'];
 function applyAppearance() {
   const S = SML.S, dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.body.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.setProperty('--accent', S.accent);
+  document.documentElement.style.setProperty('--bgh', String(S.bgHue ?? 300)); document.documentElement.style.setProperty('--bgs', (S.bgSat ?? 8) + '%');
   document.documentElement.lang = S.language || 'ru';
   document.body.classList.toggle('noanim', S.animations === false);
   // режим для слабых ПК: авто — по числу ядер и памяти
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
   document.body.classList.toggle('lowfx', S.lowPower === 'on' || ((S.lowPower || 'auto') === 'auto' && weak));
   applyLiveWallpaper();
-  $('#wallpaper').style.backgroundImage = `url("../../assets/wallpapers/${S.wallpaper}.jpg")`;
 }
 /* Живые обои: анимированный градиент (CSS, почти без нагрузки) или своё видео. Ставятся на паузу, когда окно скрыто или идёт игра. */
 function applyLiveWallpaper() {
@@ -52,10 +55,10 @@ SML.pages.settings = {
     el.innerHTML = `<div class="page-head"><h2 class="title">${t('Настройки')}</h2></div>
       <div class="section-title">Профили</div><div class="panel glass" id="pfPanel"></div>
       <div class="section-title">Оформление</div><div class="panel glass">
-        <div class="row" style="align-items:flex-start"><div><b>Темы</b><span class="hint">Готовые наборы: тема, обои и акцентный цвет одним нажатием</span></div><div class="themes" id="tThemes">${THEMES.map(x => `<button data-id="${x.id}" class="theme ${S.themePreset === x.id ? 'on' : ''}"><i style="background-image:url('../../assets/wallpapers/${x.wallpaper}.thumb.jpg')"><u style="background:${x.accent}"></u></i><span>${x.name}</span></button>`).join('')}</div></div>
+        <div class="row" style="align-items:flex-start"><div><b>Темы</b><span class="hint">Готовые наборы: цвет фона и акцент одним нажатием; ниже всё можно настроить под себя</span></div><div class="themes" id="tThemes">${THEMES.map(x => `<button data-id="${x.id}" class="theme ${S.themePreset === x.id ? 'on' : ''}"><i style="background-image:${themeBg(x.hue, x.sat)}"><u style="background:${x.accent}"></u></i><span>${x.name}</span></button>`).join('')}</div></div>
         <div class="row"><div><b>${t('Тема')}</b><span class="hint">Тёмная по умолчанию</span></div><div class="seg" id="tSeg">${[['light', 'Светлая'], ['dark', 'Тёмная'], ['auto', 'Авто']].map(([v, l]) => `<button data-v="${v}" class="${S.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <div class="row"><div><b>${t('Акцентный цвет')}</b></div><div class="dots" id="tAcc">${ACCENTS.map(c => `<button data-c="${c}" style="background:${c}" class="${S.accent.toLowerCase() === c.toLowerCase() ? 'on' : ''}"></button>`).join('')}<input type="color" id="tCol" value="${esc(S.accent)}" data-tip="Свой цвет"></div></div>
-        <div class="row"><div><b>${t('Обои')}</b><span class="hint">Фон лаунчера</span></div><div class="wps" id="tWp">${WALLPAPERS.map(w => `<button data-w="${w}" class="${S.wallpaper === w ? 'on' : ''}" style="background-image:url('../../assets/wallpapers/${w}.thumb.jpg')" data-tip="${w}"></button>`).join('')}</div></div>
+        <div class="row"><div><b>Фон</b><span class="hint">Оттенок и насыщенность фона лаунчера</span></div><div class="ctl" style="flex-direction:column;gap:10px;align-items:stretch;width:260px"><input type="range" class="hue" id="bgHue" min="0" max="360" value="${S.bgHue ?? 300}"><input type="range" id="bgSat" min="0" max="45" value="${S.bgSat ?? 8}"></div></div>
         <div class="row"><div><b>${t('Язык интерфейса')}</b><span class="hint">Перевод меню и основных действий; остальной текст — на русском</span></div><div class="ctl"><button class="dd" id="tLang"></button></div></div></div>
       <div class="section-title">Игра</div><div class="panel glass">
         <div class="row"><div><b data-tip="Приоритет: память, заданная в сборке → эта настройка → автоподбор лаунчера">${t('Оперативная память')}</b><span class="hint" id="gRamHint"></span></div><div class="ctl" style="width:340px"><input type="range" id="gRam" min="1024" max="${maxRam}" step="512" value="${Math.min(S.ramMb, maxRam)}"></div></div>
@@ -86,15 +89,19 @@ SML.pages.settings = {
       <div class="section-title">О программе</div><div class="panel glass"><div class="row"><div><b>Sleep Mode Launcher ${esc(info.version)}</b><span class="hint">Данные: ${esc(info.dataDir)}</span></div><div class="ctl"><button class="btn" id="aCheck">${ic('refresh')} Обновить каталог версий</button></div></div></div>`;
     $('#tThemes', el).onclick = async (e) => {
       const b = e.target.closest('.theme'); if (!b) return; const x = THEMES.find(t0 => t0.id === b.dataset.id);
-      await saveSettings({ theme: x.theme, wallpaper: x.wallpaper, accent: x.accent, themePreset: x.id }); applyAppearance();
+      await saveSettings({ theme: x.theme, accent: x.accent, bgHue: x.hue, bgSat: x.sat, themePreset: x.id }); applyAppearance();
       $$('#tThemes .theme', el).forEach(n => n.classList.toggle('on', n === b)); $$('#tSeg button', el).forEach(n => n.classList.toggle('on', n.dataset.v === x.theme));
-      $$('#tWp button', el).forEach(n => n.classList.toggle('on', n.dataset.w === x.wallpaper)); $$('#tAcc button', el).forEach(n => n.classList.toggle('on', n.dataset.c.toLowerCase() === x.accent.toLowerCase())); toast(`Тема «${x.name}»`, 'ok');
+      $('#bgHue', el).value = x.hue; $('#bgSat', el).value = x.sat; $$('#tAcc button', el).forEach(n => n.classList.toggle('on', n.dataset.c.toLowerCase() === x.accent.toLowerCase())); $('#tCol', el).value = x.accent; toast(`Тема «${x.name}»`, 'ok');
     };
+    // ползунки фона: меняют фон сразу, сохраняются по отпусканию
+    for (const id of ['bgHue', 'bgSat']) {
+      $('#' + id, el).oninput = (e) => { document.documentElement.style.setProperty(id === 'bgHue' ? '--bgh' : '--bgs', id === 'bgHue' ? e.target.value : e.target.value + '%'); };
+      $('#' + id, el).onchange = async (e) => { await saveSettings({ [id]: +e.target.value, themePreset: null }); $$('#tThemes .theme', el).forEach(n => n.classList.toggle('on', false)); };
+    }
     $('#tSeg', el).onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; await saveSettings({ theme: b.dataset.v }); applyAppearance(); $$('#tSeg button', el).forEach(x => x.classList.toggle('on', x === b)); };
     const setAcc = async (c) => { await saveSettings({ accent: c }); applyAppearance(); $$('#tAcc button', el).forEach(x => x.classList.toggle('on', x.dataset.c === c)); };
     $('#tAcc', el).onclick = (e) => { const b = e.target.closest('button'); if (b) setAcc(b.dataset.c); };
     $('#tCol', el).onchange = (e) => setAcc(e.target.value);
-    $('#tWp', el).onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; await saveSettings({ wallpaper: b.dataset.w }); applyAppearance(); $$('#tWp button', el).forEach(x => x.classList.toggle('on', x === b)); };
     dropdown($('#tLang', el), [{ value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }], S.language || 'ru', async v => { await saveSettings({ language: v }); applyAppearance(); buildSidebar(); rerender(); });
     const ram = $('#gRam', el), rh = () => { $('#gRamHint', el).textContent = `${fmtGb(+ram.value)} из ${fmtGb(Math.round(info.memTotal / 1048576))} в системе${+ram.value > info.memTotal / 1048576 * 0.75 ? ' — многовато, системе может не хватить' : ''}${SML.S.autoRam ? ' · сейчас подбирается автоматически' : ''}`; };
     rh(); ram.oninput = () => { rh(); if (SML.S.autoRam) $('#gRamHint', el).textContent += ' — автоподбор выключится'; };
