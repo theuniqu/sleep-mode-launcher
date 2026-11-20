@@ -157,8 +157,8 @@ select option, select optgroup { background: #151518; color: #f1f1f4; } select o
 .inst .art { height: 96px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, #131316), #0d0d10); position: relative; overflow: hidden; }
 .inst .art::before { content: ""; position: absolute; inset: 0; background: radial-gradient(280px 130px at 100% 0, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
 .inst .art::after { display: none; } .inst:hover .art { transform: none; filter: none !important; }
-.ver-big { position: absolute; left: 16px; bottom: 4px; font-size: 58px; font-weight: 900; letter-spacing: -.05em; line-height: 1; color: transparent; -webkit-text-stroke: 1.2px rgba(255, 255, 255, .24); }
-.inst .ico { position: absolute; left: auto; right: 14px; top: auto; bottom: 14px; width: 34px; height: 34px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, .14); filter: none; }
+.ver-big { position: absolute; right: 14px; left: auto; bottom: 2px; font-size: 58px; font-weight: 900; letter-spacing: -.05em; line-height: 1; color: transparent; -webkit-text-stroke: 1.2px rgba(255, 255, 255, .24); }
+.inst .ico { position: absolute; left: 14px; right: auto; top: 14px; bottom: auto; width: 40px; height: 40px; border-radius: 10px; border: 0; filter: none; }
 .inst .body { padding: 14px 16px 16px; }
 .inst b { font-size: 15px; font-weight: 700; }
 .inst .fav { border-radius: 2px; background: rgba(8, 8, 10, .7); border: 1px solid rgba(255, 255, 255, .12); backdrop-filter: none; }
