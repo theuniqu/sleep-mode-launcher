@@ -59,8 +59,8 @@ export class GameSession {
       const result = await game.play(store.gameRoot(), {
         versionId: req.versionId, loader: req.loader, loaderVersion: req.loaderVersion ?? inst?.loaderVersion, instanceId: req.instanceId ?? undefined,
         username: auth?.name ?? acc?.name ?? s.username, auth, modCount, repair: req.repair,
-        ramMb: inst?.ramMb ?? (s.autoRam ? undefined : s.ramMb), javaPath: inst?.javaPath ?? null,
-        extraJvm: (inst?.jvmArgs ?? '').split(/\s+/).filter(Boolean)
+        ramMb: inst?.ramMb ?? (s.autoRam ? undefined : s.ramMb), javaPath: inst?.javaPath || s.javaPath || null,
+        extraJvm: (inst?.jvmArgs || s.jvmArgs || '').split(/\s+/).filter(Boolean)
       }, {
         signal: job.abort.signal,
         emit: p => this.send('mc:progress', p),

@@ -1,9 +1,9 @@
 {
   "name": "sleep-mode-launcher",
   "productName": "Sleep Mode Launcher",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0",
   "private": true,
-  "description": "Sleep Mode Launcher — переписанная версия (TypeScript, React, Vite)",
+  "description": "Sleep Mode Launcher: Minecraft launcher (TypeScript, React, Vite)",
   "author": "Sleep Mode",
   "main": "./out/main/index.js",
   "scripts": {

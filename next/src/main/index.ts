@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { registerIpc } from './ipc'
+import { migrateData } from './engine/migrate'
 import { getSettings } from './store'
 
 let win: BrowserWindow | null = null
@@ -83,6 +84,7 @@ function createTray(): void {
 
 void app.whenReady().then(() => {
   if (UNINSTALL) return
+  try { migrateData(app.getPath('userData')) } catch { /* данные останутся как есть, резервная копия не тронута */ }
   const ipc = registerIpc(() => win, () => { quitting = true; app.quit() }, {
     // На время игры лаунчер прячется в трей (если включено), после выхода из игры возвращается
     gameStatus: s => {

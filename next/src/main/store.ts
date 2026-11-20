@@ -45,4 +45,4 @@ export const unseal = (s: string | undefined): string => {
 /** Настройки с добавленными значениями по умолчанию для новых полей. */
 export const getSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...settings.read() })
 export const patchSettings = (patch: Partial<Settings>): Settings => settings.write({ ...getSettings(), ...patch })
-export const gameRoot = (): string => path.join(app.getPath('userData'), 'game')
+export const gameRoot = (): string => getSettings().gameDir || path.join(app.getPath('userData'), 'game')

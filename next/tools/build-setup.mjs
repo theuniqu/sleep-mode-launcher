@@ -43,4 +43,8 @@ console.log('4/4 установщик')
 run(node, [builder, '--projectDir', work, '--win', 'portable'])
 const dest = path.join(NEXT, 'dist', `Sleep.Mode.Launcher-Setup-${pkg.version}.exe`)
 fs.copyFileSync(path.join(work, 'dist', 'Sleep-Mode-Setup.exe'), dest)
+// Быстрое обновление: только код приложения; имя содержит версию Electron, чтобы обновлялись лишь совместимые установки
+const asar = path.join(NEXT, 'dist', `app-${pkg.version}-electron${pkg.build.electronVersion}.asar`)
+fs.copyFileSync(path.join(unpacked, 'resources', 'app.asar'), asar)
+console.log('быстрое обновление', asar, (fs.statSync(asar).size / 1048576).toFixed(1), 'МБ')
 console.log('готово', dest, (fs.statSync(dest).size / 1048576).toFixed(1), 'МБ')

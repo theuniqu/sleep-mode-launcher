@@ -34,6 +34,10 @@ function sanitizeSettings(patch: Partial<Settings>): Partial<Settings> {
   if (p.bgSat !== undefined) p.bgSat = clamp(p.bgSat, 0, 45)
   if (p.backupKeep !== undefined) p.backupKeep = Math.round(clamp(p.backupKeep, 1, 30))
   if (p.discordAppId !== undefined) { p.discordAppId = p.discordAppId.trim(); if (p.discordAppId && !validAppId(p.discordAppId)) throw new Error('Application ID в Discord — число из 17–20 цифр') }
+  if (p.gameDir !== undefined) { p.gameDir = p.gameDir.trim(); if (p.gameDir && !path.isAbsolute(p.gameDir)) throw new Error('Укажите полный путь к папке, например D:\\Games\\Minecraft') }
+  if (p.javaPath !== undefined) { p.javaPath = p.javaPath?.trim() || null; if (p.javaPath && !/java(w)?(\.exe)?$/i.test(p.javaPath)) throw new Error('Укажите путь к java.exe') }
+  if (p.jvmArgs !== undefined) p.jvmArgs = p.jvmArgs.slice(0, 1000)
+  if (p.ramMb !== undefined) p.ramMb = Math.round(clamp(p.ramMb, 512, 65536))
   if (p.updateRepo !== undefined && p.updateRepo !== '' && !/^[\w.-]+\/[\w.-]+$/.test(p.updateRepo)) throw new Error('Репозиторий в формате владелец/имя')
   return p
 }
