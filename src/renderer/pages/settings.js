@@ -14,6 +14,9 @@ function applyAppearance() {
   document.documentElement.style.setProperty('--accent', S.accent);
   document.documentElement.lang = S.language || 'ru';
   document.body.classList.toggle('noanim', S.animations === false);
+  // режим для слабых ПК: авто — по числу ядер и памяти
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  document.body.classList.toggle('lowfx', S.lowPower === 'on' || ((S.lowPower || 'auto') === 'auto' && weak));
   applyLiveWallpaper();
   $('#wallpaper').style.backgroundImage = `url("../../assets/wallpapers/${S.wallpaper}.jpg")`;
 }
@@ -61,6 +64,7 @@ SML.pages.settings = {
       <div class="section-title">Производительность</div><div class="panel glass">
         <div class="row"><div><b>Умная настройка игры</b><span class="hint">Память подбирается автоматически: версия Minecraft, число модов, ваше ОЗУ и свободная память. Аргументы JVM — под версию Java</span></div><label class="switch"><input type="checkbox" id="pAuto" ${S.autoRam ? 'checked' : ''}><i></i></label></div>
         <div class="row"><div><b>Прятать лаунчер на время игры</b><span class="hint">Окно закрывается в трей и освобождает память, после игры возвращается само</span></div><label class="switch"><input type="checkbox" id="pHide" ${S.hideOnLaunch ? 'checked' : ''}><i></i></label></div>
+        <div class="row"><div><b>Режим для слабых ПК</b><span class="hint">Без размытия, теней, анимаций и вращения скина. «Авто» включается на ПК с 4 ядрами и меньше или 4 ГБ памяти и меньше</span></div><button class="dd" id="pLow"></button></div>
         <div class="row"><div><b>Анимации интерфейса</b><span class="hint">Выключите, чтобы снизить нагрузку на слабом ПК</span></div><label class="switch"><input type="checkbox" id="pAnim" ${S.animations !== false ? 'checked' : ''}><i></i></label></div>
         <div class="row"><div><b>Живые обои</b><span class="hint">Работают, пока окно на виду; на паузе во время игры и в трее. Видео — без звука</span></div><div class="ctl"><button class="dd" id="pLive"></button><button class="btn sm hidden" id="pVideo">Выбрать видео</button></div></div></div>
       <div class="section-title">Discord</div><div class="panel glass">
@@ -123,6 +127,7 @@ SML.pages.settings = {
     /* --- производительность, копии, обновления --- */
     const flag = (id, key) => { $(id, el).onchange = (e) => saveSettings({ [key]: e.target.checked }).then(() => { if (key === 'animations') applyAppearance(); }); };
     flag('#dOn', 'discordRpc');
+    dropdown($('#pLow', el), [{ value: 'auto', label: 'Авто' }, { value: 'on', label: 'Включён' }, { value: 'off', label: 'Выключен' }], S.lowPower || 'auto', async v => { await saveSettings({ lowPower: v }); applyAppearance(); });
     flag('#pAuto', 'autoRam'); flag('#pHide', 'hideOnLaunch'); flag('#pAnim', 'animations'); flag('#bAuto', 'autoBackup');
     const livePick = () => $('#pVideo', el).classList.toggle('hidden', (SML.S.liveWallpaper || 'off') !== 'video');
     dropdown($('#pLive', el), [{ value: 'off', label: 'Выключены' }, { value: 'aurora', label: 'Живой градиент' }, { value: 'video', label: 'Своё видео' }], S.liveWallpaper || 'off', async v => { await saveSettings({ liveWallpaper: v }); applyAppearance(); livePick(); if (v === 'video' && !SML.S.wallpaperVideo) $('#pVideo', el).click(); }); livePick();

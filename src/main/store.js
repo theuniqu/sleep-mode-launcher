@@ -33,7 +33,7 @@ const unseal = (s) => { if (!s) return ''; try { return s.startsWith('enc:') ? s
 const DEFAULTS = {
   theme: 'dark', wallpaper: 'night', accent: '#D2A6D4', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '',
-  msClientId: '', autoRam: true, hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, discordRpc: true, discordAppId: '', liveWallpaper: 'off', wallpaperVideo: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastUpdateCheck: 0, skinData: null, skinId: null, lastSeenVersion: null, themePreset: null, lastPlayed: {}, activeAccount: null
+  msClientId: '', autoRam: true, hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, lowPower: 'auto', discordRpc: true, discordAppId: '', liveWallpaper: 'off', wallpaperVideo: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastUpdateCheck: 0, skinData: null, skinId: null, lastSeenVersion: null, themePreset: null, lastPlayed: {}, activeAccount: null
 };
 const settings = jsonStore('settings.json', DEFAULTS);
 const instances = jsonStore('instances.json', []);

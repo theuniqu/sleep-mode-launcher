@@ -93,3 +93,14 @@ body[data-theme="dark"] .seg button.on { background: linear-gradient(180deg, #b8
 .skin-stage::before { background: radial-gradient(closest-side, rgba(206, 160, 208, .25), transparent 72%); }
 .floor::after { border-color: rgba(206, 160, 208, .6); box-shadow: 0 0 22px rgba(206, 160, 208, .3); }
 .play, .play .lbl { color: #1a1119 !important; font-weight: 650; }
+
+/* ===== производительность ===== */
+.skin-stage { contain: layout paint; isolation: isolate; }
+.model { will-change: transform; }
+.face { box-shadow: none !important; }
+.hero .cover { filter: none !important; } .inst .art, .inst:hover .art { filter: none !important; }
+body.lowfx *, body.lowfx *::before, body.lowfx *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.lowfx .glass, body.lowfx .panel, body.lowfx .stat, body.lowfx .recent, body.lowfx .card, body.lowfx .progress, body.lowfx .filters, body.lowfx .proj, body.lowfx .dock, body.lowfx .inst, body.lowfx .hero, body.lowfx .i-head, body.lowfx .sidebar, body.lowfx .menu, body.lowfx .sheet, body.lowfx .toast { box-shadow: none !important; }
+body.lowfx #wallpaper { background: #231f23 !important; } body.lowfx #wallpaper::after { display: none; }
+body.lowfx .hero .cover, body.lowfx .skin-stage::before { display: none; }
+body.lowfx .modal, body.lowfx .spot, body.lowfx .gate { background: rgba(8, 5, 8, .86); }
