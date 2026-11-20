@@ -1,47 +1,54 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import { CHANGELOG } from '../changelog'
+import { CHANGELOG, KIND_LABEL, kindOf, type ChangeKind, type ChangelogEntry } from '../changelog'
 import type { PageId } from '../components/Sidebar'
 
+const KINDS: ChangeKind[] = ['added', 'improved', 'fixed']
+const SYMBOL: Record<ChangeKind, string> = { added: '+', improved: '↑', fixed: '✓' }
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 
-function Block({ title, items, cls }: { title: string; items: string[]; cls: string }) {
+function Column({ kind, items }: { kind: ChangeKind; items: string[] }) {
   if (!items.length) return null
   return (
-    <div style={{ marginTop: 14 }}>
-      <span className={`badge ${cls}`}>{title}</span>
-      <div style={{ marginTop: 8 }}>
-        {items.map(i => <div key={i} style={{ display: 'flex', gap: 10, margin: '6px 0', lineHeight: 1.45 }}><span className="muted">•</span><span>{i}</span></div>)}
-      </div>
+    <div className={`ncol k-${kind}`}>
+      <div className="ncol-h"><i>{SYMBOL[kind]}</i><b>{KIND_LABEL[kind]}</b><em>{items.length}</em></div>
+      <ul>{items.map(t => <li key={t}>{t}</li>)}</ul>
     </div>
   )
 }
 
-/** «Что нового»: журнал изменений лаунчера, установленная версия отмечена. */
+function Release({ c, current, latest }: { c: ChangelogEntry; current: boolean; latest: boolean }) {
+  const k = kindOf(c)
+  return (
+    <section className={`rel k-${k} ${latest ? 'latest' : ''}`}>
+      <div className="rel-head">
+        <div className="rel-ver">{c.version}</div>
+        <div className="rel-meta">
+          <span className="rel-date">{fmtDate(c.date)}</span>
+          <span className="rel-chips">
+            {KINDS.filter(x => c[x].length).map(x => <em key={x} className={`k-${x}`}><i>{SYMBOL[x]}</i>{c[x].length} {KIND_LABEL[x].toLowerCase()}</em>)}
+            {current && <em className="cur">Установлена</em>}
+            {latest && !current && <em className="new">Новая</em>}
+          </span>
+        </div>
+      </div>
+      <div className="rel-cols">{KINDS.map(x => <Column key={x} kind={x} items={c[x]} />)}</div>
+    </section>
+  )
+}
+
+/** «Что нового»: каждый выпуск — цветная карточка; новое, улучшения и исправления разведены по цветам. */
 export function News({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const [version, setVersion] = useState('')
   useEffect(() => { void call('app:info').then(i => setVersion(i.version)) }, [])
   return (
     <>
       <div className="page-head">
-        <h2 className="title">Что нового</h2>
-        <div className="head-tools" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          {version && <span className="muted">Установлена версия {version}</span>}
-          <button className="btn" onClick={() => onNavigate('settings')}>Проверить обновления</button>
-        </div>
+        <div><h2 className="title">Что нового</h2><div className="muted" style={{ marginTop: 4 }}>История выпусков Sleep Mode Launcher{version ? ` · установлена ${version}` : ''}</div></div>
+        <div className="head-tools"><button className="btn" onClick={() => onNavigate('settings')}>Проверить обновления</button></div>
       </div>
-      {CHANGELOG.map(c => (
-        <div key={c.version} className="panel glass" style={{ padding: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <h3 style={{ fontSize: 22, letterSpacing: '-.4px', margin: 0 }}>Версия {c.version}</h3>
-            {c.version === version && <span className="badge ok">Установлена</span>}
-            <span className="muted" style={{ marginLeft: 'auto' }}>{fmtDate(c.date)}</span>
-          </div>
-          <Block title="Добавлено" items={c.added} cls="ok" />
-          <Block title="Улучшено" items={c.improved} cls="" />
-          <Block title="Исправлено" items={c.fixed} cls="warn" />
-        </div>
-      ))}
+      <div className="legend2">{KINDS.map(x => <span key={x} className={`k-${x}`}><i>{SYMBOL[x]}</i>{KIND_LABEL[x]}</span>)}</div>
+      {CHANGELOG.map((c, i) => <Release key={c.version} c={c} current={c.version === version} latest={i === 0} />)}
     </>
   )
 }

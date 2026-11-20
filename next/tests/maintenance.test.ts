@@ -113,4 +113,11 @@ describe('обновление', () => {
     expect(s).toContain('start "" "C:\\App\\Sleep Mode Launcher.exe"')
     expect(s.split('\r\n').length).toBeGreaterThan(10)
   })
+  it('с PID: ждёт завершения процесса до подмены, затем добивает по таймауту', () => {
+    const s = buildSwapScript('C:\\App\\resources\\app.asar', 'C:\\U\\app.patch', 'C:\\App\\Sleep Mode Launcher.exe', 4242)
+    expect(s).toContain('tasklist /FI "PID eq 4242"')
+    expect(s).toContain('taskkill /F /PID 4242')
+    expect(s.indexOf('tasklist')).toBeLessThan(s.indexOf('move /y'))
+    expect(buildSwapScript('a', 'b', 'c')).not.toContain('tasklist') // без PID поведение прежнее
+  })
 })

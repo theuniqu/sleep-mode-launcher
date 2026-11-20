@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { AccountList } from '@shared/ipc'
-import { call } from '../api'
 import { Icon, type IconName } from '../icons'
-import logo from '../assets/brand/icon-128.png'
+import { usePlay } from '../play'
 
 export type PageId = 'home' | 'library' | 'mods' | 'shots' | 'news' | 'settings'
 const MAIN: { id: PageId; title: string; icon: IconName }[] = [
@@ -10,30 +7,35 @@ const MAIN: { id: PageId; title: string; icon: IconName }[] = [
   { id: 'library', title: 'Сборки', icon: 'grid' },
   { id: 'mods', title: 'Моды', icon: 'cube' },
   { id: 'shots', title: 'Скриншоты', icon: 'camera' },
-  { id: 'news', title: 'Что нового', icon: 'star' }
+  { id: 'news', title: 'Что нового', icon: 'star' },
+  { id: 'settings', title: 'Настройки', icon: 'gear' }
 ]
 
+/** Левая колонка: логотип, разделы и постоянная кнопка запуска выбранной сборки. */
 export function Sidebar({ page, onNavigate }: { page: PageId; onNavigate: (p: PageId) => void }) {
-  const [acc, setAcc] = useState<AccountList>({ active: null, list: [] })
-  useEffect(() => { void call('acc:list').then(setAcc) }, [page])
-  const active = acc.list.find(a => a.id === acc.active)
-  const item = (id: PageId, title: string, icon: IconName) => (
-    <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => onNavigate(id)}>
-      <Icon name={icon} /><span>{title}</span>
-    </button>
-  )
+  const { instances, selected, target, game, progress, label, click, cancel } = usePlay()
+  const preparing = game.busy && !game.running
   return (
-    <aside className="sidebar glass">
-      <div className="brand"><img src={logo} alt="" /><div><b>Sleep Mode</b><span>Launcher</span></div></div>
-      <div className="side-label">Главное меню</div>
-      {MAIN.map(m => item(m.id, m.title, m.icon))}
+    <aside className="sidebar">
+      <div className="brand"><svg viewBox="0 0 32 32" aria-hidden><path d="M21 4a12 12 0 1 0 7 21A10 10 0 0 1 21 4z" /><path className="st" d="M26 6l.8 2.2L29 9l-2.2.8L26 12l-.8-2.2L23 9l2.2-.8z" /></svg><b>Sleep Mode</b></div>
+      <nav className="nav">
+        {MAIN.map(m => (
+          <button key={m.id} className={`nav-item ${page === m.id ? 'active' : ''}`} onClick={() => onNavigate(m.id)}>
+            <Icon name={m.icon} /><span>{m.title}</span>
+            {m.id === 'library' && instances.length > 0 && <em>{instances.length}</em>}
+          </button>
+        ))}
+      </nav>
       <div className="spacer" />
-      <div className="side-label">Система</div>
-      {item('settings', 'Настройки', 'gear')}
-      <div className="profile">
-        <div className="avatar">{(active?.name ?? '?')[0]?.toUpperCase()}</div>
-        <div><b>{active?.name ?? 'Войдите в аккаунт'}</b><span>{active ? (active.type === 'microsoft' ? 'Microsoft-аккаунт' : 'Офлайн-аккаунт') : 'Офлайн или Microsoft'}</span></div>
+      {preparing && progress && <div className="dock-prog"><div className="bar"><i style={{ width: `${progress.percent}%` }} /></div><small>{progress.stage}</small></div>}
+      <div className="play-dock">
+        <button className={`play ${game.running ? 'stop' : ''}`} onClick={click} disabled={!target || preparing}><span className="lbl">{label}</span></button>
+        {preparing && <button className="dock-cancel" onClick={cancel}>Отмена</button>}
       </div>
+      <button className="cur-inst" onClick={() => onNavigate('library')}>
+        <Icon name="pin" />
+        <span><small>Выбранная сборка</small><b>{selected ? `${selected.name} · ${selected.mc}` : `Minecraft ${target?.versionId ?? '…'}`}</b></span>
+      </button>
     </aside>
   )
 }

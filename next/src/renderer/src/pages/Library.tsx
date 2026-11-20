@@ -5,7 +5,7 @@ import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
 import { InstanceDialog } from '../components/InstanceDialog'
 import { InstancePage } from './InstancePage'
-import { LOADER_NAMES, ago, coverUrl, iconUrl } from '../instanceArt'
+import { LOADER_NAMES, ago, iconUrl } from '../instanceArt'
 
 type Sort = 'recent' | 'name' | 'version' | 'played'
 const FILTERS: { id: 'all' | 'fav' | Loader; title: string }[] = [{ id: 'all', title: 'Все' }, { id: 'fav', title: 'Избранные' }, { id: 'fabric', title: 'Fabric' }, { id: 'quilt', title: 'Quilt' }, { id: 'forge', title: 'Forge' }, { id: 'neoforge', title: 'NeoForge' }, { id: 'vanilla', title: 'Vanilla' }]
@@ -87,8 +87,7 @@ export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           return (
             <div key={i.id} className={`inst glass ${sel ? 'running' : ''}`} onClick={() => setOpenId(i.id)}>
               <button className={`fav ${i.favorite ? 'on' : ''}`} title={i.favorite ? 'Убрать из избранного' : 'В избранное'} onClick={e => { e.stopPropagation(); void toggleFav(i) }}>★</button>
-              <div className="art" style={{ backgroundImage: `url("${coverUrl(i)}")` }} />
-              <img className="ico" src={iconUrl(i)} alt="" />
+              <div className="art"><b className="ver-big">{i.mc.split('.').slice(0, 2).join('.')}</b><img className="ico" src={iconUrl(i)} alt="" /></div>
               <div className="body">
                 <div><b>{i.name}</b><span className="muted" style={{ fontSize: 12.5 }}>Minecraft {i.mc} · {ago(i.lastPlayed)}</span></div>
                 <div className="tags"><span className="badge">{LOADER_NAMES[i.loader]}</span><span className={`badge ${cls}`}>{sel ? 'Выбрана' : label}</span></div>

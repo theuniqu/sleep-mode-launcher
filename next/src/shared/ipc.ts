@@ -198,7 +198,7 @@ export interface RendererApi {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'dark', accent: '#D2A6D4', bgHue: 300, bgSat: 8, themePreset: 'helios', language: 'ru', username: 'Steve',
+  theme: 'dark', accent: '#8AA0D8', bgHue: 226, bgSat: 14, themePreset: 'sleep', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, activeAccount: null,
   autoRam: true, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '', hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, lowPower: 'auto',
   discordRpc: true, discordAppId: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null, msClientId: '', skinId: null
