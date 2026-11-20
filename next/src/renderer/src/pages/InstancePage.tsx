@@ -5,6 +5,7 @@ import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
 import { InstanceTools } from '../components/InstanceTools'
 import { Shots } from './Shots'
+import { Range } from '../components/Range'
 import { COVER_NAMES, ICON_NAMES, LOADER_NAMES, ago, coverFor, coverUrl, iconFor, iconUrl, playtime } from '../instanceArt'
 
 type Tab = 'overview' | 'mods' | 'worlds' | 'resources' | 'settings' | 'shots'
@@ -164,8 +165,8 @@ function InstSettings({ inst, onChange }: { inst: Instance; onChange: (l: Instan
         {d.loader !== 'vanilla' && <div className="row"><div><b>Версия загрузчика</b><span className="hint">{lv.length ? '' : 'Нет доступных версий для этой версии игры'}</span></div>
           <select className="dd" value={d.loaderVersion} onChange={e => set('loaderVersion', e.target.value)}><option value="">Автоматически (последняя стабильная)</option>{lv.map(v => <option key={v.version} value={v.version}>{v.version}{v.stable ? '' : ' (нестабильная)'}</option>)}</select></div>}
         <div className="row"><div><b>Оперативная память</b><span className="hint">{d.ramMb ? `${d.ramMb} МБ` : 'Автоматически (по настройкам лаунчера)'}</span></div>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="range" min={0} max={16384} step={256} value={d.ramMb} onChange={e => set('ramMb', +e.target.value)} /><button className="btn sm" onClick={() => set('ramMb', 0)}>Авто</button></div></div>
-        <div className="row"><div><b>Своя Java</b><span className="hint">Пусто — подходящая Java выберется сама</span></div><input className="field" style={{ width: 280 }} placeholder="C:\\...\\bin\\java.exe" value={d.javaPath} onChange={e => set('javaPath', e.target.value)} /></div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Range min={0} max={16384} step={256} value={d.ramMb} onChange={e => set('ramMb', +e.target.value)} /><button className="btn sm" onClick={() => set('ramMb', 0)}>Авто</button></div></div>
+        <div className="row"><div><b>Своя Java</b><span className="hint">Пусто — подходящая Java выберется сама</span></div><input className="field" style={{ width: 280 }} placeholder="C:\...\bin\java.exe" value={d.javaPath} onChange={e => set('javaPath', e.target.value)} /></div>
         <div className="row"><div><b>Аргументы JVM</b><span className="hint">Заменяют общие аргументы лаунчера</span></div><input className="field" style={{ width: 280 }} value={d.jvmArgs} onChange={e => set('jvmArgs', e.target.value)} /></div>
         <div className="row"><div><b>Профиль графики</b><span className="hint">{rec ? `Записывает настройки в options.txt. Рекомендуем для вашего ПК (${rec.ramGb} ГБ ОЗУ, ${rec.cores} потоков): «${GFX.find(g => g.id === rec.profile)?.title}»` : ''}</span></div>
           <div className="seg">{GFX.map(g => <button key={g.id} className={gfx === g.id ? 'on' : ''} onClick={() => void applyGfx(g.id)}>{g.title}</button>)}</div></div>

@@ -8,9 +8,7 @@ export const THEMES: ThemePreset[] = [
   { id: 'dawn', name: 'Рассвет', accent: '#FFB454', hue: 22, sat: 18 },
   { id: 'nether', name: 'Незер', accent: '#FF6A3D', hue: 4, sat: 24 },
   { id: 'end', name: 'Энд', accent: '#B388FF', hue: 265, sat: 20 },
-  { id: 'deep', name: 'Глубокая тьма', accent: '#3FD0FF', hue: 200, sat: 20 },
-  { id: 'taiga', name: 'Тайга', accent: '#9FD8FF', hue: 212, sat: 14 },
-  { id: 'graphite', name: 'Графит', accent: '#E8E8EC', hue: 0, sat: 0 }
+  { id: 'deep', name: 'Глубокая тьма', accent: '#3FD0FF', hue: 200, sat: 20 }
 ]
 export const ACCENTS = ['#D2A6D4', '#FFB454', '#FF6A3D', '#B388FF', '#3FD0FF', '#9FD8FF']
 export const themeGradient = (hue: number, sat: number) => `linear-gradient(135deg, hsl(${hue} ${Math.max(sat, 10)}% 44%), hsl(${hue} ${sat}% 12%))`

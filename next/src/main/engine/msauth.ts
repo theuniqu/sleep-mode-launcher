@@ -1,5 +1,8 @@
 // Вход через Microsoft (device code flow) → Xbox Live → XSTS → Minecraft Services.
 // Нужен свой Client ID приложения Azure (бесплатно, публичный клиент), а Mojang должна одобрить это приложение для Minecraft API.
+import { createHash, randomBytes } from 'node:crypto'
+import http from 'node:http'
+import type net from 'node:net'
 import { UA } from './net'
 
 const TENANT = 'https://login.microsoftonline.com/consumers/oauth2/v2.0'
@@ -53,6 +56,56 @@ export async function pollDeviceCode(clientId: string, dc: DeviceCode, signal?: 
     if (j.error && j.error !== 'authorization_pending' && j.error !== 'slow_down') throw new Error(friendly(j.error_description ?? j.error))
   }
   throw new Error('Время входа истекло')
+}
+
+// ---------- обычный вход: страница Microsoft в браузере, возврат на локальный адрес (authorization code + PKCE) ----------
+export interface Pkce { verifier: string; challenge: string; state: string }
+export function makePkce(): Pkce {
+  const b64 = (b: Buffer) => b.toString('base64url')
+  const verifier = b64(randomBytes(48))
+  return { verifier, challenge: b64(createHash('sha256').update(verifier).digest()), state: b64(randomBytes(16)) }
+}
+
+export function authUrl(clientId: string, redirect: string, p: Pkce): string {
+  const q = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirect, scope: SCOPE, code_challenge: p.challenge, code_challenge_method: 'S256', state: p.state, prompt: 'select_account' })
+  return `${TENANT}/authorize?${q}`
+}
+
+export async function exchangeCode(clientId: string, code: string, redirect: string, verifier: string): Promise<MsToken> {
+  const r = await form(`${TENANT}/token`, { grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirect, code_verifier: verifier, scope: SCOPE })
+  const j = r.json as { access_token?: string; refresh_token?: string; error?: string; error_description?: string }
+  if (!j.access_token) throw new Error(friendly(j.error_description ?? j.error ?? 'Microsoft не выдал токен'))
+  return j as MsToken
+}
+
+const PAGE = (title: string, text: string) => `<!doctype html><html lang="ru"><meta charset="utf-8"><title>Sleep Mode Launcher</title><body style="margin:0;display:grid;place-items:center;height:100vh;background:#161316;color:#fff;font:16px system-ui,sans-serif"><div style="text-align:center;max-width:420px;padding:24px"><h1 style="font-size:24px;margin:0 0 10px">${title}</h1><p style="color:#b9b0b9;margin:0">${text}</p></div></body></html>`
+
+export interface Loopback { redirect: string; wait: Promise<string>; close(): void }
+
+/** Слушает 127.0.0.1 на свободном порту; после входа Microsoft возвращает браузер сюда с кодом. */
+export async function listenForCode(state: string, signal?: AbortSignal, timeoutMs = 5 * 60_000): Promise<Loopback> {
+  let finish!: (r: { code?: string; error?: Error }) => void
+  const result = new Promise<{ code?: string; error?: Error }>(res => { finish = res })
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url ?? '/', 'http://localhost')
+    if (u.pathname !== '/') { res.writeHead(404).end(); return }
+    const html = (code: number, title: string, text: string) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(PAGE(title, text)) }
+    const err = u.searchParams.get('error')
+    if (err) { html(400, 'Вход не выполнен', 'Можно закрыть вкладку и вернуться в лаунчер.'); finish({ error: new Error(friendly(u.searchParams.get('error_description') ?? err)) }); return }
+    if (u.searchParams.get('state') !== state || !u.searchParams.get('code')) { html(400, 'Неверный ответ', 'Запустите вход в лаунчере заново.'); return }
+    html(200, 'Вход выполнен', 'Можно закрыть вкладку и вернуться в Sleep Mode Launcher.')
+    finish({ code: u.searchParams.get('code')! })
+  })
+  // '::' принимает и IPv6, и IPv4 (браузер может открыть localhost любым из них); без IPv6 слушаем 127.0.0.1
+  const listen = (host: string) => new Promise<void>((ok, fail) => { server.once('error', fail); server.listen(0, host, () => { server.off('error', fail); ok() }) })
+  await listen('::').catch(() => listen('127.0.0.1'))
+  const port = (server.address() as net.AddressInfo).port
+  const timer = setTimeout(() => finish({ error: new Error('Время входа истекло') }), timeoutMs)
+  const onAbort = () => finish({ error: Object.assign(new Error('Отменено'), { name: 'AbortError' }) })
+  signal?.addEventListener('abort', onAbort)
+  const close = () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); server.closeAllConnections?.(); server.close() }
+  const wait = result.then(r => { close(); if (r.error) throw r.error; return r.code! })
+  return { redirect: `http://localhost:${port}`, wait, close }
 }
 
 export async function refresh(clientId: string, refreshToken: string): Promise<MsToken> {

@@ -157,7 +157,7 @@ export interface IpcChannels {
   'skins:model': { args: [id: string, slim: boolean]; result: Skin[] }
   'skins:fetch': { args: [nick: string]; result: Result<FetchedSkin> }
   'acc:setSkin': { args: [accountId: string, skinId: string | null]; result: AccountList }
-  'acc:msLogin': { args: []; result: Result<{ userCode: string; url: string }> }
+  'acc:msLogin': { args: []; result: Result<{ url: string }> }
   'acc:msCancel': { args: []; result: boolean }
   'acc:checkClient': { args: [clientId: string]; result: Result<Record<string, never>> | { ok: true } }
   'diag:run': { args: []; result: Result<{ items: DiagItem[] }> }

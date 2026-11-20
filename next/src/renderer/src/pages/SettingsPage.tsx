@@ -1,6 +1,7 @@
 import { ACCENTS, THEMES, themeGradient } from '../theme'
 import { useSettings } from '../useSettings'
 import { AccountsPanel } from '../components/AccountsPanel'
+import { Range } from '../components/Range'
 import { Maintenance } from '../components/Maintenance'
 import { UpdateBanner } from '../components/UpdateBanner'
 import { useEffect, useState } from 'react'
@@ -45,8 +46,8 @@ export function SettingsPage() {
         </div>
         <div className="row"><div><b>Фон</b><span className="hint">Оттенок и насыщенность фона лаунчера</span></div>
           <div className="ctl" style={{ flexDirection: 'column', gap: 10, alignItems: 'stretch', width: 260 }}>
-            <input type="range" className="hue" min={0} max={360} value={s.bgHue} onChange={e => preview({ bgHue: +e.target.value })} onMouseUp={() => void save({ bgHue: s.bgHue, themePreset: null })} />
-            <input type="range" min={0} max={45} value={s.bgSat} onChange={e => preview({ bgSat: +e.target.value })} onMouseUp={() => void save({ bgSat: s.bgSat, themePreset: null })} />
+            <Range className="hue" min={0} max={360} value={s.bgHue} onChange={e => preview({ bgHue: +e.target.value })} onMouseUp={() => void save({ bgHue: s.bgHue, themePreset: null })} />
+            <Range min={0} max={45} value={s.bgSat} onChange={e => preview({ bgSat: +e.target.value })} onMouseUp={() => void save({ bgSat: s.bgSat, themePreset: null })} />
           </div>
         </div>
       </div>
@@ -70,14 +71,14 @@ export function SettingsPage() {
         </div>
         {!s.autoRam && (
           <div className="row"><div><b>Оперативная память</b><span className="hint">{Math.round(s.ramMb)} МБ{memTotal ? ` из ${Math.round(memTotal / 1048576)} МБ в компьютере` : ''}</span></div>
-            <input type="range" min={1024} max={Math.max(4096, Math.floor((memTotal || 16 * 1073741824) / 1048576))} step={256} value={s.ramMb} onChange={e => preview({ ramMb: +e.target.value })} onMouseUp={() => void save({ ramMb: s.ramMb })} />
+            <Range min={1024} max={Math.max(4096, Math.floor((memTotal || 16 * 1073741824) / 1048576))} step={256} value={s.ramMb} onChange={e => preview({ ramMb: +e.target.value })} onMouseUp={() => void save({ ramMb: s.ramMb })} />
           </div>
         )}
         <div className="row"><div><b>Аргументы JVM (общие)</b><span className="hint" style={fieldError.jvmArgs ? { color: '#ff8a82' } : undefined}>{fieldError.jvmArgs || 'Заменяют рекомендуемые; у сборки могут быть свои'}</span></div>
           <input className="field" style={{ width: 260 }} placeholder="-XX:+UseG1GC" defaultValue={s.jvmArgs} onBlur={e => { if (e.target.value !== s.jvmArgs) commit('jvmArgs', e.target.value) }} />
         </div>
         <div className="row"><div><b>Своя Java для всех сборок</b><span className="hint" style={fieldError.javaPath ? { color: '#ff8a82' } : undefined}>{fieldError.javaPath || 'Пусто — лаунчер сам скачает и выберет нужную Java'}</span></div>
-          <input className="field" style={{ width: 260 }} placeholder="C:\\Program Files\\Java\\bin\\java.exe" defaultValue={s.javaPath ?? ''} onBlur={e => { if (e.target.value.trim() !== (s.javaPath ?? '')) commit('javaPath', e.target.value) }} />
+          <input className="field" style={{ width: 260 }} placeholder="C:\Program Files\Java\bin\java.exe" defaultValue={s.javaPath ?? ''} onBlur={e => { if (e.target.value.trim() !== (s.javaPath ?? '')) commit('javaPath', e.target.value) }} />
         </div>
         <div className="row"><div><b>Папка данных игры</b><span className="hint" style={fieldError.gameDir ? { color: '#ff8a82' } : undefined}>{fieldError.gameDir || `Версии, библиотеки, сборки и миры. Сейчас: ${gameRoot || '…'}. Изменение вступает в силу сразу, файлы не переносятся`}</span></div>
           <input className="field" style={{ width: 260 }} placeholder="по умолчанию" defaultValue={s.gameDir} onBlur={e => { if (e.target.value.trim() !== s.gameDir) commit('gameDir', e.target.value) }} />
@@ -86,7 +87,7 @@ export function SettingsPage() {
           <label className="switch"><input type="checkbox" checked={s.autoBackup} onChange={e => void save({ autoBackup: e.target.checked })} /><i /></label>
         </div>
         <div className="row"><div><b>Сколько копий хранить</b><span className="hint">{s.backupKeep} на каждый мир</span></div>
-          <input type="range" min={1} max={30} value={s.backupKeep} onChange={e => preview({ backupKeep: +e.target.value })} onMouseUp={() => void save({ backupKeep: s.backupKeep })} />
+          <Range min={1} max={30} value={s.backupKeep} onChange={e => preview({ backupKeep: +e.target.value })} onMouseUp={() => void save({ backupKeep: s.backupKeep })} />
         </div>
       </div>
       <div className="section-title">Игра и Discord</div>
