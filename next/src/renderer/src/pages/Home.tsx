@@ -3,6 +3,9 @@ import type { GameState, Instance, Loader, PlayState, Progress, VersionList } fr
 import { call } from '../api'
 import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
+import { SkinViewer } from '../skin/SkinViewer'
+import { SkinDialog } from '../skin/SkinDialog'
+import { STEVE_ID, useActiveSkin } from '../skin/useActiveSkin'
 
 const fmtSpeed = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ/с` : `${Math.round(b / 1024)} КБ/с`)
 
@@ -14,6 +17,9 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const [game, setGame] = useState<GameState>({ busy: false, running: false, instanceId: null })
   const [progress, setProgress] = useState<Progress | null>(null)
   const [error, setError] = useState('')
+  const [skinDialog, setSkinDialog] = useState(false)
+  const { skin, skins, accounts, reload: reloadSkin } = useActiveSkin()
+  const activeAcc = accounts.list.find(a => a.id === accounts.active) ?? null
 
   useEffect(() => {
     void call('inst:list').then(setInstances)
@@ -74,7 +80,12 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           )}
           {error && <div className="muted" style={{ marginTop: 12, color: '#ff8a82' }}>{error}</div>}
         </div>
+        <div className="skin-wrap">
+          <SkinViewer src={skin?.data} slim={skin?.slim} />
+          <button className="btn sm" onClick={() => setSkinDialog(true)}>Сменить скин</button>
+        </div>
       </div>
+      {skinDialog && <SkinDialog skins={skins} currentId={skin?.id ?? STEVE_ID} accountId={activeAcc?.id ?? null} onClose={changed => { setSkinDialog(false); if (changed) void reloadSkin() }} />}
       <div className="stats">
         <div className="stat glass"><label>Сборок</label><b>{instances.length}</b><small>{instances.filter(i => i.favorite).length} в избранном</small></div>
         <div className="stat glass"><label>Версия Minecraft</label><b>{latest ?? '—'}</b><small>последняя</small></div>

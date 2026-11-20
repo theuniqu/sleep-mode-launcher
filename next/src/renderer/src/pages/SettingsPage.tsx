@@ -1,5 +1,6 @@
 import { ACCENTS, THEMES, themeGradient } from '../theme'
 import { useSettings } from '../useSettings'
+import { AccountsPanel } from '../components/AccountsPanel'
 import type { LowPower } from '@shared/ipc'
 
 export function SettingsPage() {
@@ -7,6 +8,8 @@ export function SettingsPage() {
   return (
     <>
       <h2 className="title">Настройки</h2>
+      <div className="section-title">Профили</div>
+      <AccountsPanel />
       <div className="section-title">Оформление</div>
       <div className="panel glass">
         <div className="row" style={{ alignItems: 'flex-start' }}>

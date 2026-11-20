@@ -27,6 +27,8 @@ export interface Settings {
   discordRpc: boolean
   updateRepo: string
   lastSeenVersion: string | null
+  msClientId: string
+  skinId: string | null
 }
 
 export type VersionType = 'release' | 'snapshot' | 'old_beta' | 'old_alpha'
@@ -51,7 +53,9 @@ export interface Instance {
 }
 export type InstanceDraft = Partial<Instance> & { name: string; mc: string }
 
-export interface Account { id: string; type: 'offline' | 'microsoft'; name: string; uuid?: string; skinId?: string }
+export interface Account { id: string; type: 'offline' | 'microsoft'; name: string; uuid?: string; skinId?: string | null }
+export interface Skin { id: string; name: string; data: string; slim: boolean }
+export type AuthDone = ({ ok: true } & AccountList) | { ok: false; error: string }
 export interface AccountList { active: string | null; list: Account[] }
 
 export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number }
@@ -80,6 +84,8 @@ export interface BackupEntry { file: string; world: string; time: number; size: 
 export interface ExportOptions { name?: string; version?: string; summary?: string; includeConfig?: boolean; includeResources?: boolean }
 export interface PackImportResult { instance: Instance; files: number; overrides: number; failed: string[] }
 export interface PackExportResult { path: string; linked: number; inArchive: number; config: number; size: number }
+
+export interface FetchedSkin { name: string; slim: boolean; data: string }
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -113,6 +119,16 @@ export interface IpcChannels {
   'packs:import': { args: []; result: Result<PackImportResult> }
   'packs:install': { args: [projectId: string]; result: Result<PackImportResult> }
   'packs:export': { args: [instId: string, opts: ExportOptions]; result: Result<PackExportResult> }
+  'skins:list': { args: []; result: Skin[] }
+  'skins:add': { args: [name: string, data: string, slim: boolean]; result: Result<{ skin: Skin; list: Skin[] }> }
+  'skins:delete': { args: [id: string]; result: Skin[] }
+  'skins:rename': { args: [id: string, name: string]; result: Skin[] }
+  'skins:model': { args: [id: string, slim: boolean]; result: Skin[] }
+  'skins:fetch': { args: [nick: string]; result: Result<FetchedSkin> }
+  'acc:setSkin': { args: [accountId: string, skinId: string | null]; result: AccountList }
+  'acc:msLogin': { args: []; result: Result<{ userCode: string; url: string }> }
+  'acc:msCancel': { args: []; result: boolean }
+  'acc:checkClient': { args: [clientId: string]; result: Result<Record<string, never>> | { ok: true } }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }
@@ -121,6 +137,7 @@ export interface IpcChannels {
 
 /** События «главный процесс → интерфейс». */
 export interface IpcEvents {
+  'auth:done': AuthDone
   'packs:progress': Progress
   'worlds:backup': { instanceId: string; made: string[] }
   'mods:progress': Progress
@@ -142,5 +159,5 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark', accent: '#D2A6D4', bgHue: 300, bgSat: 8, themePreset: 'helios', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, activeAccount: null,
   autoRam: true, ramMb: 4096, hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, lowPower: 'auto',
-  discordRpc: true, updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null
+  discordRpc: true, updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null, msClientId: '', skinId: null
 }

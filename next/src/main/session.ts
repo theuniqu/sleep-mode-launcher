@@ -7,6 +7,7 @@ import * as java from './engine/java'
 import * as loaders from './engine/loaders'
 import * as versions from './engine/versions'
 import * as backups from './engine/backups'
+import * as accountsSvc from './accounts'
 
 type Send = <K extends keyof IpcEvents>(event: K, payload: IpcEvents[K]) => void
 
@@ -35,10 +36,11 @@ export class GameSession {
     const startedAt = Date.now()
     try {
       const acc = store.accounts.read().find(a => a.id === s.activeAccount) ?? null
+      const auth = await accountsSvc.resolveAuth(acc)
       const modCount = 0
       const result = await game.play(store.gameRoot(), {
         versionId: req.versionId, loader: req.loader, loaderVersion: req.loaderVersion ?? inst?.loaderVersion, instanceId: req.instanceId ?? undefined,
-        username: acc?.name ?? s.username, modCount, repair: req.repair,
+        username: auth?.name ?? acc?.name ?? s.username, auth, modCount, repair: req.repair,
         ramMb: inst?.ramMb ?? (s.autoRam ? undefined : s.ramMb), javaPath: inst?.javaPath ?? null,
         extraJvm: (inst?.jvmArgs ?? '').split(/\s+/).filter(Boolean)
       }, {

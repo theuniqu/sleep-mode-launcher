@@ -1,5 +1,5 @@
 // Реестр IPC-обработчиков: типы каналов берутся из @shared/ipc, поэтому забытый или неверный канал не соберётся.
-import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
+import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import crypto from 'node:crypto'
 import os from 'node:os'
 import type { PackImportResult, Progress, Account, AccountList, ChannelName, EventName, Instance, IpcChannels, IpcEvents, Settings } from '@shared/ipc'
@@ -10,6 +10,9 @@ import * as mods from './engine/mods'
 import * as modrinth from './engine/modrinth'
 import * as backups from './engine/backups'
 import * as packs from './engine/packs'
+import * as accountsSvc from './accounts'
+import * as ms from './engine/msauth'
+import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
@@ -27,7 +30,7 @@ function sanitizeSettings(patch: Partial<Settings>): Partial<Settings> {
   return p
 }
 
-const accountList = (): AccountList => ({ active: store.getSettings().activeAccount, list: store.accounts.read() })
+const accountList = accountsSvc.publicList
 
 export function registerIpc(getWindow: () => BrowserWindow | null): { send<K extends EventName>(event: K, payload: IpcEvents[K]): void } {
   const send = <K extends EventName>(event: K, payload: IpcEvents[K]) => { const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload) }
@@ -53,7 +56,31 @@ export function registerIpc(getWindow: () => BrowserWindow | null): { send<K ext
     store.instances.write([...list, instance])
     return { instance, ...res }
   }
+  const skinList = () => store.skins.read()
   const handlers: Handlers = {
+    'skins:list': () => skinList(),
+    'skins:add': (name, data, slim) => guard(async () => {
+      parseSkinPng(data)
+      const skin = { id: crypto.randomUUID(), name: String(name || 'Скин').replace(/\.png$/i, '').trim().slice(0, 24) || 'Скин', data, slim: Boolean(slim) }
+      const list = store.skins.write([...skinList(), skin].slice(-60))
+      return { skin, list }
+    }),
+    'skins:delete': (id) => {
+      store.accounts.write(store.accounts.read().map(a => (a.skinId === id ? { ...a, skinId: null } : a)))
+      if (store.getSettings().skinId === id) store.patchSettings({ skinId: null })
+      return store.skins.write(skinList().filter(s => s.id !== id))
+    },
+    'skins:rename': (id, name) => store.skins.write(skinList().map(s => (s.id === id ? { ...s, name: name.trim().slice(0, 24) || s.name } : s))),
+    'skins:model': (id, slim) => store.skins.write(skinList().map(s => (s.id === id ? { ...s, slim } : s))),
+    'skins:fetch': (nick) => guard(() => fetchSkinByNick(nick)),
+    'acc:setSkin': (accountId, skinId) => accountsSvc.setSkin(accountId, skinId),
+    'acc:msLogin': () => guard(() => accountsSvc.startLogin(url => void shell.openExternal(url), r => send('auth:done', r))),
+    'acc:msCancel': () => accountsSvc.cancelLogin(),
+    'acc:checkClient': async (clientId) => {
+      const id = clientId.trim()
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: 'Client ID выглядит как GUID: 8-4-4-4-12 символов (например, 1a2b3c4d-…)' }
+      try { await ms.startDeviceCode(id); return { ok: true } } catch (e) { return { ok: false, error: (e as Error).message } }
+    },
     'worlds:list': (id) => guard(async () => ({ worlds: backups.worlds(store.gameRoot(), validId(id)), backups: backups.backups(store.gameRoot(), id) })),
     'worlds:backup': (id, world) => guard(async () => ({ file: await backups.create(store.gameRoot(), validId(id), world, { keep: store.getSettings().backupKeep }) })),
     'worlds:restore': (id, file) => guard(async () => ({ world: await backups.restore(store.gameRoot(), validId(id), file) })),
@@ -115,20 +142,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null): { send<K ext
     },
     'inst:delete': (id) => store.instances.write(store.instances.read().filter(x => x.id !== id)),
     'acc:list': accountList,
-    'acc:addOffline': (name) => {
-      const n = name.replace(/[^\w]/g, '').slice(0, 16)
-      if (n.length < 3) throw new Error('Ник: от 3 до 16 символов (латиница, цифры, _)')
-      const acc: Account = { id: crypto.randomUUID(), type: 'offline', name: n }
-      store.accounts.write([...store.accounts.read(), acc])
-      if (!store.getSettings().activeAccount) store.patchSettings({ activeAccount: acc.id })
-      return accountList()
-    },
-    'acc:setActive': (id) => { store.patchSettings({ activeAccount: id }); return accountList() },
-    'acc:remove': (id) => {
-      store.accounts.write(store.accounts.read().filter(a => a.id !== id))
-      if (store.getSettings().activeAccount === id) store.patchSettings({ activeAccount: store.accounts.read()[0]?.id ?? null })
-      return accountList()
-    }
+    'acc:addOffline': (name) => accountsSvc.addOffline(name),
+    'acc:setActive': (id) => accountsSvc.setActive(id),
+    'acc:remove': (id) => accountsSvc.remove(id)
   }
   for (const channel of Object.keys(handlers) as ChannelName[]) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

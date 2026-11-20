@@ -85,3 +85,13 @@ describe.skipIf(!live)('живые сборки', () => {
     } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) }
   }, 300_000)
 })
+
+describe.skipIf(!live)('живой Mojang', () => {
+  it('скин по нику: настоящий PNG 64×64', async () => {
+    const { fetchSkinByNick, parseSkinPng } = await import('../src/main/engine/skins')
+    const r = await fetchSkinByNick('Notch')
+    const size = parseSkinPng(r.data)
+    console.log('LIVE-SKIN>>' + JSON.stringify({ name: r.name, slim: r.slim, size }) + '<<')
+    expect(size.width).toBe(64)
+  }, 30_000)
+})

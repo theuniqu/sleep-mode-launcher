@@ -1,8 +1,8 @@
 // Хранилище пользовательских данных: JSON-файлы в userData, запись атомарная (временный файл + переименование).
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DEFAULT_SETTINGS, type Account, type Instance, type Settings } from '@shared/ipc'
+import { DEFAULT_SETTINGS, type Account, type Instance, type Settings, type Skin } from '@shared/ipc'
 
 export interface JsonStore<T> { read(): T; write(value: T): T; file(): string }
 
@@ -30,7 +30,17 @@ export function jsonStore<T>(name: string, defaults: () => T, dir: () => string 
 
 const settings = jsonStore<Settings>('settings.json', () => ({ ...DEFAULT_SETTINGS }))
 export const instances = jsonStore<Instance[]>('instances.json', () => [])
-export const accounts = jsonStore<Account[]>('accounts.json', () => [])
+/** Аккаунт в хранилище: помимо публичных полей — зашифрованный refresh-токен Microsoft. */
+export interface StoredAccount extends Account { refresh?: string }
+export const accounts = jsonStore<StoredAccount[]>('accounts.json', () => [])
+export const skins = jsonStore<Skin[]>('skins.json', () => [])
+
+/** Секреты (токены) шифруются через Electron safeStorage (DPAPI на Windows). */
+export const seal = (s: string): string => (!s ? '' : safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(s).toString('base64') : 'raw:' + Buffer.from(s).toString('base64'))
+export const unseal = (s: string | undefined): string => {
+  if (!s) return ''
+  try { return s.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(s.slice(4), 'base64')) : Buffer.from(s.slice(4), 'base64').toString('utf8') } catch { return '' }
+}
 
 /** Настройки с добавленными значениями по умолчанию для новых полей. */
 export const getSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...settings.read() })
