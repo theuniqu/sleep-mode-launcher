@@ -118,6 +118,8 @@ describe('обновление', () => {
     expect(s).toContain('tasklist /FI "PID eq 4242"')
     expect(s).toContain('taskkill /F /PID 4242')
     expect(s.indexOf('tasklist')).toBeLessThan(s.indexOf('move /y'))
+    expect(s).toContain('findstr /c:"4242"')
+    expect(s).not.toMatch(/\|\s*find/) // конвейер на конце виснул в консоли, запущенной из приложения
     expect(buildSwapScript('a', 'b', 'c')).not.toContain('tasklist') // без PID поведение прежнее
   })
 })

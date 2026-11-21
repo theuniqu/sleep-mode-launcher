@@ -8,6 +8,7 @@ import * as store from './store'
 import { downloadFile, hashFile } from './engine/net'
 import * as updater from './engine/updater'
 import { buildSwapScript } from './engine/swap'
+import { runHidden } from './hidden'
 
 interface Pending { file: string; version: string; kind: 'asar' | 'exe'; sha256: string | null }
 
@@ -59,7 +60,7 @@ export class UpdateService {
       const script = path.join(app.getPath('userData'), 'updates', 'apply.cmd')
       fs.mkdirSync(path.dirname(script), { recursive: true })
       fs.writeFileSync(script, buildSwapScript(cur, p.file, exe, process.pid))
-      spawn('cmd.exe', ['/c', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+      runHidden(script)
     } else {
       // Полный установщик: /S — без окон, --updated — ставится поверх, --force-run — запустить после установки
       spawn(p.file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
