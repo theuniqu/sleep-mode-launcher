@@ -45,10 +45,16 @@ const isDark = () => { const t = getSettings().theme; return t === 'dark' || (t 
 /** Значок приложения: лежит в build/ рядом с package.json (в упакованной версии — внутри asar). */
 const appIcon = () => nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon-256.png'))
 
+/** Показывает окно из трея или из свёрнутого состояния и выводит его на передний план. */
 function showWindow(): void {
   if (!win || win.isDestroyed()) { createWindow(); return }
   if (win.isMinimized()) win.restore()
-  win.show(); win.focus()
+  win.show()
+  if (win.isMinimized()) win.restore() // после minimize()+hide() show() может оставить окно свёрнутым
+  // Windows не отдаёт фокус окну, запущенному «из фона»: кратковременное «поверх всех» выводит его вперёд
+  win.setAlwaysOnTop(true); win.focus(); win.setAlwaysOnTop(false)
+  app.focus({ steal: true })
+  win.webContents.invalidate() // после трея иногда остаётся неперерисованный кадр
 }
 
 function createWindow(): void {
@@ -59,7 +65,15 @@ function createWindow(): void {
     webPreferences: { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
   })
   win.setMenuBarVisibility(false)
-  win.once('ready-to-show', () => { if (!process.env['SML_SHOT']) win?.show() })
+  // Первый показ: событие ready-to-show иногда не приходит, и окно оставалось невидимым в трее. Поэтому есть запасные пути.
+  let revealed = false
+  const reveal = (): void => {
+    if (revealed || process.env['SML_SHOT'] || !win || win.isDestroyed()) return
+    revealed = true; showWindow()
+  }
+  win.once('ready-to-show', reveal)
+  win.webContents.once('did-finish-load', () => setTimeout(reveal, 400))
+  setTimeout(reveal, 5000)
   const shotFile = process.env['SML_SHOT'] // инструмент разработки: снимок окна без показа пользователю
   if (shotFile) {
     win.webContents.once('did-finish-load', () => setTimeout(() => { void (async () => {
