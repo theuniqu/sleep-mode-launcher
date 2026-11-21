@@ -8,6 +8,12 @@ export const kindOf = (c: ChangelogEntry): ChangeKind => (c.added.length ? 'adde
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.1.2', date: '2026-11-21',
+    added: [],
+    improved: [],
+    fixed: ['При обновлении на экране появлялась чёрная консоль с надписью find, а само обновление могло зависнуть и не дойти до конца: теперь скрипт обновления запускается скрыто, без консоли, и не зависает'],
+  },
+  {
     version: '3.1.1', date: '2026-11-21',
     added: [],
     improved: [],
