@@ -102,7 +102,7 @@ describe.skipIf(!live)('живое обновление', () => {
     const { downloadFile, hashFile } = await import('../src/main/engine/net')
     const c = await check('theuniqu/sleep-mode-launcher', '2.0.0', '33.4.11')
     expect(c.available).toBe(true)
-    expect(c.asset?.kind).toBe('asar')
+    expect(['asar', 'exe']).toContain(c.asset?.kind) // в некоторых релизах только полный установщик (надёжнее для старых клиентов)
     const full = await check('theuniqu/sleep-mode-launcher', '2.0.0', '99.0.0') // другой Electron — полный установщик
     expect(full.asset?.kind).toBe('exe')
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sml-live-'))
