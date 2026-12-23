@@ -36,7 +36,7 @@ export function friendly(msg: unknown): string {
 
 export interface DeviceCode { deviceCode: string; userCode: string; url: string; expiresIn: number; interval: number }
 export interface MsToken { access_token: string; refresh_token: string }
-export interface McProfile { accessToken: string; expiresAt: number; uuid: string; name: string; skin: string | null }
+export interface McProfile { accessToken: string; expiresAt: number; uuid: string; name: string; skin: string | null; slim: boolean }
 
 export async function startDeviceCode(clientId: string): Promise<DeviceCode> {
   const r = await form(`${TENANT}/devicecode`, { client_id: clientId, scope: SCOPE })
@@ -86,7 +86,7 @@ export interface Loopback { redirect: string; wait: Promise<string>; close(): vo
 export async function listenForCode(state: string, signal?: AbortSignal, timeoutMs = 5 * 60_000): Promise<Loopback> {
   let finish!: (r: { code?: string; error?: Error }) => void
   const result = new Promise<{ code?: string; error?: Error }>(res => { finish = res })
-  const server = http.createServer((req, res) => {
+  const answer: http.RequestListener = (req, res) => {
     const u = new URL(req.url ?? '/', 'http://localhost')
     if (u.pathname !== '/') { res.writeHead(404).end(); return }
     const html = (code: number, title: string, text: string) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(PAGE(title, text)) }
@@ -95,15 +95,16 @@ export async function listenForCode(state: string, signal?: AbortSignal, timeout
     if (u.searchParams.get('state') !== state || !u.searchParams.get('code')) { html(400, 'Неверный ответ', 'Запустите вход в лаунчере заново.'); return }
     html(200, 'Вход выполнен', 'Можно закрыть вкладку и вернуться в Sleep Mode Launcher.')
     finish({ code: u.searchParams.get('code')! })
-  })
-  // '::' принимает и IPv6, и IPv4 (браузер может открыть localhost любым из них); без IPv6 слушаем 127.0.0.1
-  const listen = (host: string) => new Promise<void>((ok, fail) => { server.once('error', fail); server.listen(0, host, () => { server.off('error', fail); ok() }) })
-  await listen('::').catch(() => listen('127.0.0.1'))
-  const port = (server.address() as net.AddressInfo).port
+  }
+  // Только этот компьютер. Браузер может открыть localhost и как 127.0.0.1, и как ::1, поэтому слушаем оба; без IPv6 хватит первого
+  const listen = (host: string, port: number) => new Promise<http.Server>((ok, fail) => { const s = http.createServer(answer); s.once('error', fail); s.listen(port, host, () => { s.off('error', fail); ok(s) }) })
+  const servers = [await listen('127.0.0.1', 0)]
+  const port = (servers[0]!.address() as net.AddressInfo).port
+  await listen('::1', port).then(s => servers.push(s)).catch(() => undefined)
   const timer = setTimeout(() => finish({ error: new Error('Время входа истекло') }), timeoutMs)
   const onAbort = () => finish({ error: Object.assign(new Error('Отменено'), { name: 'AbortError' }) })
   signal?.addEventListener('abort', onAbort)
-  const close = () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); server.closeAllConnections?.(); server.close() }
+  const close = () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); for (const s of servers) { s.closeAllConnections?.(); s.close() } }
   const wait = result.then(r => { close(); if (r.error) throw r.error; return r.code! })
   return { redirect: `http://localhost:${port}`, wait, close }
 }
@@ -132,6 +133,7 @@ export async function minecraftLogin(msAccess: string): Promise<McProfile> {
   if (!mcJson.access_token) throw new Error(mc.status === 403 ? 'Mojang не одобрила это приложение Azure для Minecraft API (нужна заявка Mojang)' : 'Minecraft: вход отклонён')
   const pr = await fetch('https://api.minecraftservices.com/minecraft/profile', { headers: { Authorization: 'Bearer ' + mcJson.access_token, 'User-Agent': UA } })
   if (pr.status === 404) throw new Error('На этой учётной записи нет Minecraft Java Edition')
-  const p = (await pr.json()) as { id: string; name: string; skins?: { state: string; url: string }[] }
-  return { accessToken: mcJson.access_token, expiresAt: Date.now() + (mcJson.expires_in - 60) * 1000, uuid: p.id, name: p.name, skin: p.skins?.find(s => s.state === 'ACTIVE')?.url ?? null }
+  const p = (await pr.json()) as { id: string; name: string; skins?: { state: string; url: string; variant?: string }[] }
+  const active = p.skins?.find(s => s.state === 'ACTIVE')
+  return { accessToken: mcJson.access_token, expiresAt: Date.now() + (mcJson.expires_in - 60) * 1000, uuid: p.id, name: p.name, skin: active?.url ?? null, slim: active?.variant === 'SLIM' }
 }

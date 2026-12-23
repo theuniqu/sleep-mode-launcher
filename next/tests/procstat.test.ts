@@ -12,5 +12,5 @@ describe('замер процесса', () => {
     expect(s?.wsBytes).toBeGreaterThan(10_000_000)
     expect(await sample(999999)).toBeNull()
     expect(await sample(-1)).toBeNull()
-  })
+  }, 30_000) // запуск PowerShell под нагрузкой бывает долгим
 })

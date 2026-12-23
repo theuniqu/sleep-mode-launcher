@@ -1,4 +1,5 @@
 // Скины: проверка PNG и официальный скин лицензионного игрока по нику (Mojang → textures.minecraft.net).
+import type { Skin } from '@shared/ipc'
 import { UA } from './net'
 
 export interface PngInfo { width: number; height: number }
@@ -32,15 +33,36 @@ export async function fetchSkinByNick(nick: string): Promise<FetchedSkin> {
   const pr = await getOrNull('https://api.minecraftservices.com/minecraft/profile/lookup/name/' + encodeURIComponent(name))
   if (!pr) throw new Error(`Игрок «${name}» не найден`)
   const id = ((await pr.json()) as { id: string }).id
+  return { name, ...(await fetchSkinByUuid(id)) }
+}
+
+/** Текущий скин лицензионного профиля. */
+export async function fetchSkinByUuid(id: string): Promise<Omit<FetchedSkin, 'name'>> {
+  if (!/^[0-9a-f]{32}$/i.test(id)) throw new Error('Неверный UUID профиля')
   const sr = await getOrNull('https://sessionserver.mojang.com/session/minecraft/profile/' + id)
   if (!sr) throw new Error('Профиль игрока недоступен')
   const prop = ((await sr.json()) as { properties?: { name: string; value: string }[] }).properties?.find(p => p.name === 'textures')
   if (!prop) throw new Error('У игрока нет скина')
   const tex = (JSON.parse(Buffer.from(prop.value, 'base64').toString('utf8')) as { textures?: { SKIN?: { url: string; metadata?: { model?: string } } } }).textures ?? {}
-  if (!tex.SKIN || !/^https?:\/\/textures\.minecraft\.net\//.test(tex.SKIN.url)) throw new Error('У игрока стандартный скин')
-  const img = await fetch(tex.SKIN.url.replace(/^http:/, 'https:'))
+  if (!tex.SKIN) throw new Error('У игрока стандартный скин')
+  return { slim: tex.SKIN.metadata?.model === 'slim', data: await downloadSkin(tex.SKIN.url) }
+}
+
+/** Скачивает картинку скина: только с сервера текстур Mojang и только по https. */
+export async function downloadSkin(url: string): Promise<string> {
+  if (!/^https?:\/\/textures\.minecraft\.net\//.test(url)) throw new Error('Неизвестный адрес скина')
+  const img = await fetch(url.replace(/^http:/, 'https:'))
   if (!img.ok) throw new Error('Не удалось скачать скин')
   const buf = Buffer.from(await img.arrayBuffer())
   if (buf.length > 300_000) throw new Error('Слишком большой файл')
-  return { name, slim: tex.SKIN.metadata?.model === 'slim', data: 'data:image/png;base64,' + buf.toString('base64') }
+  const data = 'data:image/png;base64,' + buf.toString('base64')
+  parseSkinPng(data)
+  return data
+}
+
+/** Скин с лицензии хранится одной записью на аккаунт и обновляется на месте. */
+export const licenseSkinId = (uuid: string): string => 'ms:' + uuid
+export function upsertLicenseSkin(list: Skin[], uuid: string, name: string, s: { data: string; slim: boolean }): Skin[] {
+  const skin: Skin = { id: licenseSkinId(uuid), name, data: s.data, slim: s.slim }
+  return list.some(x => x.id === skin.id) ? list.map(x => (x.id === skin.id ? skin : x)) : [...list, skin]
 }

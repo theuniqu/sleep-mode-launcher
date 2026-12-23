@@ -49,13 +49,18 @@ export function defaultSkin(slim = false): string {
 
 type Img = HTMLImageElement | HTMLCanvasElement
 
+/** Все пиксели непрозрачные (альфа от 128). */
+export const isOpaque = (rgba: ArrayLike<number>): boolean => { for (let i = 3; i < rgba.length; i += 4) if (rgba[i]! < 128) return false; return true }
+
 /** Старые скины 64×32 приводятся к 64×64: левые рука и нога — зеркальные копии правых, как делает сама игра. */
 export function normalizeSkin(img: Img): Img {
   if (img.height !== 32) return img
   const cv = document.createElement('canvas'); cv.width = cv.height = 64
-  const x = cv.getContext('2d')!
+  const x = cv.getContext('2d', { willReadFrequently: true })!
   x.imageSmoothingEnabled = false
   x.drawImage(img, 0, 0)
+  // правило самой игры: если в правой половине нет ни одного прозрачного пикселя, слой шапки — просто заливка, и он скрывается
+  if (isOpaque(x.getImageData(32, 0, 32, 32).data)) x.clearRect(32, 0, 32, 16)
   const flip = (sx: number, sy: number, w: number, h: number, dx: number, dy: number) => { x.save(); x.translate(dx + w, dy); x.scale(-1, 1); x.drawImage(img, sx, sy, w, h, 0, 0, w, h); x.restore() }
   const limb = (ox: number, oy: number, nx: number, ny: number) => {
     flip(ox + 4, oy, 4, 4, nx + 4, ny); flip(ox + 8, oy, 4, 4, nx + 8, ny)

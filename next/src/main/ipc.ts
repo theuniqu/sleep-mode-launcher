@@ -28,6 +28,7 @@ import * as diag from './engine/diag'
 import * as clean from './engine/clean'
 import { UpdateService } from './update'
 import * as ms from './engine/msauth'
+import { BUILTIN_MS_CLIENT_ID } from './msclient'
 import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 import { startUninstall } from './uninstall'
@@ -67,6 +68,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
   }
   const session = new GameSession(send, l => presence.line(l), () => { const w = getWindow(); return Boolean(w && !w.isDestroyed() && w.isVisible() && !w.isMinimized()) })
   setTimeout(() => presence.apply(), 1500)
+  setTimeout(() => { void accountsSvc.syncLicenseSkin().then(changed => { if (changed) send('acc:changed', accountsSvc.publicList()) }) }, 2500)
   const guard = async <T extends object>(fn: () => Promise<T>): Promise<{ ok: true } & T | { ok: false; error: string }> => {
     try { return { ok: true as const, ...(await fn()) } } catch (e) { return { ok: false as const, error: (e as Error).message } }
   }
@@ -145,7 +147,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'skins:model': (id, slim) => store.skins.write(skinList().map(s => (s.id === id ? { ...s, slim } : s))),
     'skins:fetch': (nick) => guard(() => fetchSkinByNick(nick)),
     'acc:setSkin': (accountId, skinId) => accountsSvc.setSkin(accountId, skinId),
-    'acc:msLogin': () => guard(() => accountsSvc.startLogin(url => void shell.openExternal(url), r => send('auth:done', r))),
+    'acc:msLogin': () => guard(() => accountsSvc.startLogin(url => void shell.openExternal(url), r => {
+      send('auth:done', r)
+      const w = getWindow() // после входа возвращаем игрока из браузера в лаунчер
+      if (r.ok && w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus() }
+    })),
     'acc:msCancel': () => accountsSvc.cancelLogin(),
     'acc:checkClient': async (clientId) => {
       const id = clientId.trim()
@@ -247,7 +253,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       setTimeout(() => app.exit(0), 300)
       return { started: true }
     },
-    'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem() }),
+    'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem(), msBuiltin: Boolean(BUILTIN_MS_CLIENT_ID) }),
     'versions:list': async (force) => {
       try { return { ok: true, ...(await versions.list(store.gameRoot(), { force })) } } catch (e) { return { ok: false, error: (e as Error).message } }
     },

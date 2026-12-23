@@ -74,7 +74,7 @@ export interface Skin { id: string; name: string; data: string; slim: boolean }
 export type AuthDone = ({ ok: true } & AccountList) | { ok: false; error: string }
 export interface AccountList { active: string | null; list: Account[] }
 
-export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number }
+export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number; /** В лаунчер встроен Client ID: вход через Microsoft в одну кнопку */ msBuiltin: boolean }
 
 export interface Progress { percent: number; stage: string; speed: number; files: number; filesDone: number; bytesLeft: number }
 export interface PlayRequest { instanceId: string | null; versionId: string; loader: Loader; loaderVersion?: string; repair?: boolean }
@@ -223,6 +223,7 @@ export interface IpcChannels {
 /** События «главный процесс → интерфейс». */
 export interface IpcEvents {
   'auth:done': AuthDone
+  'acc:changed': AccountList
   'packs:progress': Progress
   'worlds:backup': { instanceId: string; made: string[] }
   'mods:progress': Progress
