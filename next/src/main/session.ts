@@ -9,17 +9,40 @@ import * as versions from './engine/versions'
 import * as backups from './engine/backups'
 import * as accountsSvc from './accounts'
 import * as crash from './engine/crash'
+import * as skinmod from './engine/skinmod'
+import { boostIfWeak } from './engine/instances'
+import { cpuPercent, sample, type ProcSample } from './engine/procstat'
 import fs from 'node:fs'
 import path from 'node:path'
 
 type Send = <K extends keyof IpcEvents>(event: K, payload: IpcEvents[K]) => void
 
-interface Job { abort: AbortController; running: boolean; instanceId: string | null; proc?: ChildProcess }
+interface Job { abort: AbortController; running: boolean; instanceId: string | null; proc?: ChildProcess; monitor?: NodeJS.Timeout }
 
 export class GameSession {
   private job: Job | null = null
   private tail: string[] = []
-  constructor(private send: Send, private onLine: (line: string) => void = () => {}) {}
+  constructor(private send: Send, private onLine: (line: string) => void = () => {}, private watching: () => boolean = () => true) {}
+
+  /** Раз в несколько секунд замеряет память и ЦП игры, пока окно лаунчера на виду (в трее замеры не нужны и только грузили бы ПК). */
+  private monitor(job: Job): void {
+    const pid = job.proc?.pid
+    if (!pid) return
+    let prev: ProcSample | null = null
+    let busy = false
+    job.monitor = setInterval(async () => {
+      if (busy || !this.watching()) { prev = null; return }
+      busy = true
+      try {
+        const cur = await sample(pid)
+        if (cur && this.job === job) {
+          if (prev) this.send('mc:stats', { instanceId: job.instanceId, ramMb: Math.round(cur.wsBytes / 1048576), cpuPct: cpuPercent(prev, cur) })
+          prev = cur
+        }
+      } finally { busy = false }
+    }, 4000)
+    job.monitor.unref()
+  }
 
   state(): GameState { return { busy: this.job !== null, running: Boolean(this.job?.running), instanceId: this.job?.instanceId ?? null } }
 
@@ -53,8 +76,17 @@ export class GameSession {
     this.send('mc:status', { state: 'preparing', instanceId: req.instanceId })
     const startedAt = Date.now()
     try {
+      if (s.autoBoost && inst && boostIfWeak(store.gameRoot(), inst)) {
+        this.touch(inst.id, { gfx: 'low' })
+        this.send('app:notice', { text: `Компьютер слабый, поэтому для «${inst.name}» включены лёгкие настройки графики. Вернуть можно в настройках сборки.` })
+      }
       const acc = store.accounts.read().find(a => a.id === s.activeAccount) ?? null
       const auth = await accountsSvc.resolveAuth(acc)
+      if (inst) {
+        const skinId = acc?.skinId ?? s.skinId
+        const skin = skinId ? store.skins.read().find(k => k.id === skinId) ?? null : null
+        try { skinmod.prepareLocalSkin(store.gameRoot(), inst.id, auth?.name ?? acc?.name ?? s.username, skin) } catch { /* без своего скина игра всё равно запустится */ }
+      }
       const modCount = 0
       const result = await game.play(store.gameRoot(), {
         versionId: req.versionId, loader: req.loader, loaderVersion: req.loaderVersion ?? inst?.loaderVersion, instanceId: req.instanceId ?? undefined,
@@ -69,6 +101,7 @@ export class GameSession {
       })
       job.proc = result.proc
       job.running = true
+      this.monitor(job)
       this.touch(req.instanceId, { lastPlayed: Date.now() })
       this.send('mc:status', { state: 'running', instanceId: req.instanceId, ram: result.ram })
       return { ok: true, java: result.java.major }
@@ -81,6 +114,7 @@ export class GameSession {
   }
 
   private onExit(job: Job, startedAt: number, code: number | null, error?: string): void {
+    if (job.monitor) clearInterval(job.monitor)
     this.job = null
     this.touch(job.instanceId, { playedMs: (this.instance(job.instanceId)?.playedMs ?? 0) + (Date.now() - startedAt) })
     const crashed = code !== 0 && code !== null // null — остановлено пользователем

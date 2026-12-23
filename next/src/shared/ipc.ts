@@ -26,6 +26,10 @@ export interface Settings {
   gameDir: string
   hideOnLaunch: boolean
   autoBackup: boolean
+  /** Слабый компьютер: при первом запуске сборки лаунчер сам включает лёгкие настройки графики */
+  autoBoost: boolean
+  /** Ставить мод скинов по сети в новые и импортированные сборки с загрузчиком модов */
+  autoSkinMod: boolean
   backupKeep: number
   animations: boolean
   lowPower: LowPower
@@ -88,6 +92,14 @@ export interface SearchHit {
 }
 export interface SearchResult { total: number; hits: SearchHit[] }
 export interface ModInfo { projectId: string; versionId: string; title?: string; icon?: string | null; version: string; slug?: string }
+export type ScanLevel = 'ok' | 'warn' | 'danger'
+export interface ScanRow { file: string; level: ScanLevel; reasons: string[] }
+export interface ShareScan { files: number; duplicates: number; saveable: number; alreadyShared: number }
+export interface ShareResult { linked: number; saved: number; failed: number }
+export interface BoryaStatus { supported: boolean; reason: string | null; installed: boolean; enabled: boolean; file: string | null }
+export interface SkinModStatus { supported: boolean; installed: boolean; enabled: boolean; file: string | null }
+export interface ModDep { projectId: string; title: string; installed: boolean }
+export interface DropResult { mods: string[]; imported: string[]; skipped: string[] }
 export interface ModRow { file: string; enabled: boolean; size: number; sha1: string; info: ModInfo | null }
 export interface ModUpdate { versionId: string; version: string; file: string; url: string; sha1: string; size: number; projectId: string }
 
@@ -101,6 +113,18 @@ export interface FetchedSkin { name: string; slim: boolean; data: string }
 
 export interface CrashSuspect { name: string; id: string; file?: string }
 export interface CrashAnalysis { summary: string; hints: string[]; suspects: CrashSuspect[] }
+/** Действия, которые ИИ может предложить; всё прочее лаунчер отбрасывает. */
+export type AiAction =
+  | { type: 'disable_mod'; file: string }
+  | { type: 'set_ram'; mb: number }
+  | { type: 'auto_java' }
+  | { type: 'repair_files' }
+  | { type: 'reset_jvm_args' }
+  | { type: 'remove_config'; file: string }
+export interface AiPlan { summary: string; steps: string[]; actions: AiAction[]; rejected: number }
+/** Настройки ИИ для интерфейса: ключ наружу не отдаётся, пароль прокси скрыт. */
+export interface AiSettings { baseUrl: string; model: string; proxy: string; keySet: boolean }
+export interface AiSettingsPatch { baseUrl?: string; model?: string; proxy?: string; /** undefined — не менять, '' — удалить */ key?: string }
 export type DiagStatus = 'ok' | 'warn' | 'err'
 export interface DiagFix { type: 'repair'; versionId: string; loader: Loader; instanceId: string }
 export interface DiagItem { id: string; name: string; status: DiagStatus; detail: string; fix?: DiagFix }
@@ -118,6 +142,8 @@ export interface IpcChannels {
   'settings:get': { args: []; result: Settings }
   'settings:set': { args: [patch: Partial<Settings>]; result: Settings }
   'app:info': { args: []; result: AppInfo }
+  /** Полное удаление лаунчера со всеми данными (после подтверждения в системном окне). */
+  'app:uninstall': { args: []; result: { started: boolean } }
   'versions:list': { args: [force?: boolean]; result: Result<VersionList> }
   'inst:list': { args: []; result: Instance[] }
   'inst:save': { args: [draft: InstanceDraft]; result: Instance[] }
@@ -141,6 +167,9 @@ export interface IpcChannels {
   'mods:toggle': { args: [instId: string, file: string]; result: Result<{ file: string }> }
   'mods:remove': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
   'mods:install': { args: [instId: string, projectId: string, type: ProjectType]; result: Result<{ files: string[] }> }
+  'mods:scan': { args: [instId: string]; result: Result<{ rows: ScanRow[] }> }
+  'mods:deps': { args: [instId: string]; result: Result<{ deps: Record<string, ModDep[]> }> }
+  'drop:files': { args: [paths: string[]]; result: Result<DropResult> }
   'mods:updates': { args: [instId: string]; result: Result<{ updates: Record<string, ModUpdate> }> }
   'mods:update': { args: [instId: string, file: string, update: ModUpdate]; result: Result<{ file: string }> }
   'worlds:list': { args: [instId: string]; result: Result<{ worlds: WorldEntry[]; backups: BackupEntry[] }> }
@@ -148,6 +177,7 @@ export interface IpcChannels {
   'worlds:restore': { args: [instId: string, file: string]; result: Result<{ world: string }> }
   'worlds:deleteBackup': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
   'packs:import': { args: []; result: Result<PackImportResult> }
+  'packs:author': { args: [name: string]; result: Result<PackImportResult> }
   'packs:install': { args: [projectId: string]; result: Result<PackImportResult> }
   'packs:export': { args: [instId: string, opts: ExportOptions]; result: Result<PackExportResult> }
   'skins:list': { args: []; result: Skin[] }
@@ -161,6 +191,14 @@ export interface IpcChannels {
   'acc:msCancel': { args: []; result: boolean }
   'acc:checkClient': { args: [clientId: string]; result: Result<Record<string, never>> | { ok: true } }
   'diag:run': { args: []; result: Result<{ items: DiagItem[] }> }
+  'skinmod:status': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
+  'skinmod:install': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
+  'skinmod:remove': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
+  'borya:status': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
+  'borya:install': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
+  'borya:remove': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
+  'share:scan': { args: []; result: Result<{ scan: ShareScan }> }
+  'share:run': { args: []; result: Result<ShareResult> }
   'clean:scan': { args: []; result: Result<{ scan: CleanScan }> }
   'clean:run': { args: [categories: CleanCategory[]]; result: Result<{ freed: number; removed: number }> }
   'upd:check': { args: []; result: Result<{ info: UpdateInfo }> }
@@ -171,6 +209,11 @@ export interface IpcChannels {
   'shots:full': { args: [instId: string, file: string]; result: Result<{ src: string }> }
   'shots:delete': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
   'shots:reveal': { args: [instId: string, file: string]; result: boolean }
+  'ai:get': { args: []; result: AiSettings }
+  'ai:set': { args: [patch: AiSettingsPatch]; result: Result<{ settings: AiSettings }> }
+  'ai:test': { args: []; result: Result<{ reply: string }> }
+  'ai:diagnose': { args: [instId: string]; result: Result<{ plan: AiPlan }> }
+  'ai:apply': { args: [instId: string, actions: AiAction[]]; result: Result<{ done: string[]; failed: string[] }> }
   'acc:list': { args: []; result: AccountList }
   'acc:addOffline': { args: [name: string]; result: AccountList }
   'acc:setActive': { args: [id: string]; result: AccountList }
@@ -183,6 +226,9 @@ export interface IpcEvents {
   'packs:progress': Progress
   'worlds:backup': { instanceId: string; made: string[] }
   'mods:progress': Progress
+  'app:notice': { text: string }
+  'mods:scanProgress': { instanceId: string; done: number; total: number }
+  'mc:stats': { instanceId: string | null; ramMb: number; cpuPct: number }
   'mc:progress': Progress
   'mc:status': { state: 'preparing' | 'running' | 'exited'; instanceId: string | null; code?: number | null; error?: string; tail?: string[]; analysis?: CrashAnalysis | null; ram?: { mb: number; note: string | null } }
   'upd:progress': { got: number; total: number; pct: number }
@@ -194,12 +240,13 @@ export type EventName = keyof IpcEvents
 /** API, которое preload отдаёт интерфейсу как `window.api`. */
 export interface RendererApi {
   call<K extends ChannelName>(channel: K, ...args: IpcChannels[K]['args']): Promise<IpcChannels[K]['result']>
+  pathFor(file: File): string
   on<K extends EventName>(event: K, cb: (payload: IpcEvents[K]) => void): () => void
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark', accent: '#8AA0D8', bgHue: 226, bgSat: 14, themePreset: 'sleep', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, activeAccount: null,
-  autoRam: true, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '', hideOnLaunch: true, autoBackup: true, backupKeep: 5, animations: true, lowPower: 'auto',
+  autoRam: true, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '', hideOnLaunch: true, autoBackup: true, autoBoost: true, autoSkinMod: true, backupKeep: 5, animations: true, lowPower: 'auto',
   discordRpc: true, discordAppId: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null, msClientId: '', skinId: null
 }

@@ -36,3 +36,6 @@ export function playtime(ms: number): string {
   if (min < 1) return '—'
   return min < 60 ? `${min} мин` : `${Math.floor(min / 60)} ч ${min % 60} мин`
 }
+
+/** Авторские сборки: они живут на своей странице и не показываются на главной. */
+export const AUTHOR_NAMES = ['Sleep Atmosphere', 'Sleep Adventures']

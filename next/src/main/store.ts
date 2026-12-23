@@ -9,12 +9,17 @@ export interface JsonStore<T> { read(): T; write(value: T): T; file(): string }
 export function jsonStore<T>(name: string, defaults: () => T, dir: () => string = () => app.getPath('userData')): JsonStore<T> {
   const file = () => path.join(dir(), name)
   let cache: T | null = null
+  let seen = ''
+  // Файл могла изменить другая копия лаунчера: сверяем отметку времени и размер, чтобы не затирать чужие записи устаревшим кэшем
+  const stamp = (): string => { try { const s = fs.statSync(file()); return `${s.mtimeMs}:${s.size}` } catch { return '' } }
   const read = (): T => {
-    if (cache) return cache
+    if (cache && stamp() === seen) return cache
+    cache = null
     try { cache = JSON.parse(fs.readFileSync(file(), 'utf8')) as T } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') { try { fs.copyFileSync(file(), file() + '.broken') } catch { /* нечего сохранять */ } }
       cache = defaults()
     }
+    seen = stamp()
     return cache
   }
   const write = (value: T): T => {
@@ -23,6 +28,7 @@ export function jsonStore<T>(name: string, defaults: () => T, dir: () => string 
     const tmp = file() + '.tmp'
     fs.writeFileSync(tmp, JSON.stringify(value, null, 2))
     fs.renameSync(tmp, file())
+    seen = stamp()
     return value
   }
   return { read, write, file }
@@ -33,6 +39,9 @@ export const instances = jsonStore<Instance[]>('instances.json', () => [])
 /** Аккаунт в хранилище: помимо публичных полей — зашифрованный refresh-токен Microsoft. */
 export interface StoredAccount extends Account { refresh?: string }
 export const accounts = jsonStore<StoredAccount[]>('accounts.json', () => [])
+/** Настройки ИИ-помощника; ключ и прокси (в нём может быть пароль) хранятся зашифрованными. */
+export interface AiStored { baseUrl: string; model: string; proxy: string; key: string }
+export const ai = jsonStore<AiStored>('ai.json', () => ({ baseUrl: 'https://openrouter.ai/api/v1', model: '', proxy: '', key: '' }))
 export const skins = jsonStore<Skin[]>('skins.json', () => [])
 
 /** Секреты (токены) шифруются через Electron safeStorage (DPAPI на Windows). */

@@ -7,6 +7,7 @@ import path from 'node:path'
 import { registerIpc } from './ipc'
 import { migrateData } from './engine/migrate'
 import { runHidden } from './hidden'
+import { startUninstall } from './uninstall'
 import { getSettings } from './store'
 
 let win: BrowserWindow | null = null
@@ -27,15 +28,7 @@ if (UNINSTALL) {
       if (r.response !== 0) return app.exit(0)
       wipe = r.checkboxChecked
     }
-    const dir = path.dirname(process.execPath)
-    for (const l of [path.join(os.homedir(), 'Desktop', 'Sleep Mode Launcher.lnk'), path.join(process.env['APPDATA'] ?? '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Sleep Mode Launcher.lnk')]) { try { fs.unlinkSync(l) } catch { /* ярлыка нет */ } }
-    const keys = await new Promise<string>(res => execFile('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', '/s', '/f', 'Sleep Mode Launcher', '/d'], { windowsHide: true }, (_e, so) => res(String(so ?? ''))))
-    for (const m of keys.matchAll(/^(HKEY_CURRENT_USER\\.+)$/gm)) execFile('reg', ['delete', m[1]!.trim(), '/f'], { windowsHide: true }, () => undefined)
-    const del = ['@echo off', 'ping 127.0.0.1 -n 3 >nul', `rmdir /s /q "${dir}"`]
-    if (wipe) del.push(`rmdir /s /q "${app.getPath('userData')}"`)
-    const script = path.join(os.tmpdir(), 'sml-uninstall.cmd')
-    fs.writeFileSync(script, del.join('\r\n') + '\r\n')
-    runHidden(script)
+    await startUninstall(wipe, getSettings().gameDir || null)
     if (!quiet) await dialog.showMessageBox({ type: 'info', title: 'Sleep Mode Launcher', message: 'Лаунчер удалён.' })
     app.exit(0)
   })

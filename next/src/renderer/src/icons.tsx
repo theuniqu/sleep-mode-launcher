@@ -1,4 +1,5 @@
 const PATHS = {
+  moon: 'M20 14.5A8.500 8.500 0 119.500 4a7 7 0 0010.500 10.500z',
   home: 'M12 3l9 8h-2.5v9h-5v-6h-3v6h-5v-9H3z',
   grid: 'M4 5h6v6H4zm10 0h6v6h-6zM4 13h6v6H4zm10 0h6v6h-6z',
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z',

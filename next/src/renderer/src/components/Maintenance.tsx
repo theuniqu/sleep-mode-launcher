@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CleanCategory, CleanScan, DiagItem } from '@shared/ipc'
+import type { CleanCategory, CleanScan, DiagItem, ShareScan } from '@shared/ipc'
 import { call } from '../api'
 
 const CATS: Record<CleanCategory, string> = { versions: 'Ненужные версии игры', libraries: 'Неиспользуемые библиотеки', assets: 'Лишние ресурсы игры', java: 'Неиспользуемые версии Java', cache: 'Кэш и остатки загрузок' }
@@ -14,6 +14,7 @@ export function Maintenance() {
   const [scan, setScan] = useState<CleanScan | null>(null)
   const [pick, setPick] = useState<Set<CleanCategory>>(new Set())
   const [message, setMessage] = useState('')
+  const [share, setShare] = useState<ShareScan | null>(null)
 
   const diagnose = async () => {
     setBusy('diag'); setError(''); setMessage('')
@@ -41,6 +42,17 @@ export function Maintenance() {
     if (!r.ok) return setError(r.error)
     setMessage(`Освобождено ${size(r.freed)} (удалено объектов: ${r.removed})`); void doScan()
   }
+  const doShareScan = async () => {
+    setBusy('shscan'); setError(''); setMessage('')
+    const r = await call('share:scan'); setBusy('')
+    if (r.ok) setShare(r.scan); else setError(r.error)
+  }
+  const doShare = async () => {
+    setBusy('share'); setError('')
+    const r = await call('share:run'); setBusy('')
+    if (!r.ok) return setError(r.error)
+    setMessage(`Освобождено ${size(r.saved)}: общих файлов ${r.linked}${r.failed ? `, не удалось ${r.failed} (диск не поддерживает ссылки или файл занят)` : ''}`); void doShareScan()
+  }
   const toggle = (c: CleanCategory) => setPick(p => { const n = new Set(p); if (n.has(c)) n.delete(c); else n.add(c); return n })
   const picked = scan ? [...pick].reduce((s, c) => s + (scan.cats[c]?.size ?? 0), 0) : 0
 
@@ -59,6 +71,14 @@ export function Maintenance() {
             </div>
           </div>
         ))}
+      </div>
+      <div className="section-title">Общие файлы сборок</div>
+      <div className="panel glass">
+        <div className="row"><div><b>Одинаковые моды и ресурсы — на диске один раз</b><span className="hint">Если один и тот же мод, ресурс-пак или шейдер лежит в нескольких сборках, лаунчер оставит одну настоящую копию, а в остальных сборках файлы будут на месте, но не займут место. Копии сборок делаются так же автоматически.</span></div>
+          <button className="btn" onClick={() => void doShareScan()} disabled={busy !== ''}>{busy === 'shscan' ? 'Ищу…' : 'Найти повторы'}</button></div>
+        {share && (share.saveable > 0
+          ? <div className="row"><div><b>Можно освободить {size(share.saveable)}</b><span className="hint">Повторяющихся файлов: {share.duplicates}{share.alreadyShared ? ` · уже общих: ${size(share.alreadyShared)}` : ''}</span></div><button className="btn primary" onClick={() => void doShare()} disabled={busy !== ''}>{busy === 'share' ? 'Объединяю…' : 'Объединить'}</button></div>
+          : <div className="row"><span className="muted">{share.alreadyShared ? `Уже экономится ${size(share.alreadyShared)}. Новых повторов нет` : 'Повторов не найдено'}</span></div>)}
       </div>
       <div className="section-title">Очистка</div>
       <div className="panel glass">

@@ -99,7 +99,7 @@ const launch = (exe) => { try { spawn(exe, [], { detached: true, stdio: 'ignore'
 let win;
 function createWindow(initialDir, existing) {
   win = new BrowserWindow({
-    width: 780, height: 480, resizable: false, maximizable: false, fullscreenable: false, frame: false, show: false, backgroundColor: '#080b12', title: NAME + ' — установка',
+    width: 780, height: 480, resizable: false, maximizable: false, fullscreenable: false, frame: false, show: false, backgroundColor: '#090c15', title: NAME + ' — установка',
     icon: path.join(__dirname, 'ui', 'logo.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
   });

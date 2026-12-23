@@ -1,0 +1,80 @@
+# dev и pull request: проверка и пробный установщик.
+# main (слияние dev → main): то же самое и релиз, если версии из next/package.json ещё нет в Releases.
+name: Сборка
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Зависимости
+        run: |
+          npm ci
+          npm ci --prefix next
+          test -f node_modules/electron/dist/electron.exe || node node_modules/electron/install.js
+      - name: Типы и тесты
+        working-directory: next
+        run: |
+          npm run typecheck
+          npm test
+      - name: Установщик
+        working-directory: next
+        run: |
+          npm run dist
+          mkdir -p release
+          cp dist/Sleep.Mode.Launcher-Setup-*.exe release/
+          node tools/release-notes.mjs release/*.exe > release/notes.md
+          cat release/notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: setup
+          path: next/release/
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # только эта задача может создавать релиз
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: setup
+          path: release
+      - name: Релиз
+        run: |
+          exe=$(ls release/*.exe)
+          version=$(basename "$exe" .exe | sed 's/^Sleep\.Mode\.Launcher-Setup-//')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Странная версия: $version"; exit 1; }
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version уже выложена, релиз не нужен"; exit 0
+          fi
+          gh release create "v$version" "$exe" --target "$GITHUB_SHA" --title "Sleep Mode Launcher $version" --notes-file release/notes.md

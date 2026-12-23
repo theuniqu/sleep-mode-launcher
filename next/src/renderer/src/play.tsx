@@ -15,6 +15,8 @@ interface PlayCtx {
   state: PlayState
   game: GameState
   progress: Progress | null
+  /** Память и загрузка ЦП запущенной игры (приходят, пока окно на виду) */
+  stats: { ramMb: number; cpuPct: number } | null
   error: string
   crash: CrashInfo | null
   label: string
@@ -35,6 +37,7 @@ export function PlayProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PlayState>({ state: 'install' })
   const [game, setGame] = useState<GameState>({ busy: false, running: false, instanceId: null })
   const [progress, setProgress] = useState<Progress | null>(null)
+  const [stats, setStats] = useState<{ ramMb: number; cpuPct: number } | null>(null)
   const [error, setError] = useState('')
   const [crash, setCrash] = useState<CrashInfo | null>(null)
 
@@ -44,15 +47,17 @@ export function PlayProvider({ children }: { children: ReactNode }) {
     void call('versions:list').then(r => { if (r.ok) setVersions(r) })
     void call('mc:state').then(setGame)
     const offP = window.api.on('mc:progress', setProgress)
+    const offT = window.api.on('mc:stats', s => setStats({ ramMb: s.ramMb, cpuPct: s.cpuPct }))
     const offS = window.api.on('mc:status', s => {
       setGame({ busy: s.state !== 'exited', running: s.state === 'running', instanceId: s.instanceId })
+      if (s.state !== 'running') setStats(null)
       if (s.state === 'exited') {
         setProgress(null)
         if (s.error) setError(s.error)
         else if (s.code && s.code !== 0) { setError(`Игра завершилась с кодом ${s.code}`); if (s.analysis) setCrash({ analysis: s.analysis, instanceId: s.instanceId, tail: s.tail ?? [] }) }
       }
     })
-    return () => { offP(); offS() }
+    return () => { offP(); offS(); offT() }
   }, [reloadInstances])
 
   const selected = instances.find(i => i.id === settings.selectedInstance) ?? null
@@ -74,7 +79,7 @@ export function PlayProvider({ children }: { children: ReactNode }) {
   }
   const label = game.running ? 'Остановить' : game.busy ? `${progress?.percent ?? 0}%` : state.state === 'install' ? 'Установить' : state.state === 'update' ? 'Обновить' : 'Играть'
   const value: PlayCtx = {
-    instances, versions, selected, target, state, game, progress, error, crash, label,
+    instances, versions, selected, target, state, game, progress, stats, error, crash, label,
     click: () => { if (game.running) void call('mc:stop'); else if (!game.busy) void play() },
     cancel: () => void call('mc:cancel'),
     clearCrash: () => setCrash(null),

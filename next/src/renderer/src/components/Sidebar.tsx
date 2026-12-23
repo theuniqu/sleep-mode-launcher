@@ -1,19 +1,20 @@
 import { Icon, type IconName } from '../icons'
 import { usePlay } from '../play'
 
-export type PageId = 'home' | 'library' | 'mods' | 'shots' | 'news' | 'settings'
+export type PageId = 'home' | 'library' | 'mods' | 'shots' | 'news' | 'author' | 'settings'
 const MAIN: { id: PageId; title: string; icon: IconName }[] = [
   { id: 'home', title: 'Главная', icon: 'home' },
   { id: 'library', title: 'Сборки', icon: 'grid' },
   { id: 'mods', title: 'Моды', icon: 'cube' },
   { id: 'shots', title: 'Скриншоты', icon: 'camera' },
   { id: 'news', title: 'Что нового', icon: 'star' },
+  { id: 'author', title: 'Авторские проекты', icon: 'moon' },
   { id: 'settings', title: 'Настройки', icon: 'gear' }
 ]
 
 /** Левая колонка: логотип, разделы и постоянная кнопка запуска выбранной сборки. */
 export function Sidebar({ page, onNavigate }: { page: PageId; onNavigate: (p: PageId) => void }) {
-  const { instances, selected, target, game, progress, label, click, cancel } = usePlay()
+  const { instances, selected, target, game, progress, stats, label, click, cancel } = usePlay()
   const preparing = game.busy && !game.running
   return (
     <aside className="sidebar">
@@ -28,6 +29,12 @@ export function Sidebar({ page, onNavigate }: { page: PageId; onNavigate: (p: Pa
       </nav>
       <div className="spacer" />
       {preparing && progress && <div className="dock-prog"><div className="bar"><i style={{ width: `${progress.percent}%` }} /></div><small>{progress.stage}</small></div>}
+      {game.running && stats && (
+        <div className="dock-stats" title="Память и загрузка процессора запущенной игры">
+          <span><small>Память</small><b>{stats.ramMb >= 1024 ? `${(stats.ramMb / 1024).toFixed(1)} ГБ` : `${stats.ramMb} МБ`}</b></span>
+          <span><small>Процессор</small><b>{stats.cpuPct}%</b></span>
+        </div>
+      )}
       <div className="play-dock">
         <button className={`play ${game.running ? 'stop' : ''}`} onClick={click} disabled={!target || preparing}><span className="lbl">{label}</span></button>
         {preparing && <button className="dock-cancel" onClick={cancel}>Отмена</button>}

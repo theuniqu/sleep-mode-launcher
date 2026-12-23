@@ -9,7 +9,9 @@ import { Library } from './pages/Library'
 import { SettingsPage } from './pages/SettingsPage'
 import { Shots } from './pages/Shots'
 import { News } from './pages/News'
+import { AuthorProjects } from './pages/AuthorProjects'
 import { ModsPage } from './pages/ModsPage'
+import { DropZone } from './components/DropZone'
 
 export function App() {
   return <SettingsProvider><PlayProvider><Shell /></PlayProvider></SettingsProvider>
@@ -31,9 +33,11 @@ function Shell() {
           {page === 'mods' && <ModsPage />}
           {page === 'shots' && <Shots />}
           {page === 'news' && <News onNavigate={setPage} />}
+        {page === 'author' && <AuthorProjects onNavigate={setPage} />}
         </div>
       </main>
       <Footer onNavigate={setPage} />
+      <DropZone onDone={reloadInstances} />
     </>
   )
 }
