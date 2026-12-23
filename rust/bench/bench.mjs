@@ -26,5 +26,5 @@ async function one(kind, i, port) {
 }
 const out = { electron: [], rust: [] }
 for (let i = 0; i < N; i++) for (const k of ['electron', 'rust']) out[k].push(await one(k, i, 9400 + i * 2 + (k === 'rust' ? 1 : 0)))
-const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1]
+const med = a => { const s = a.slice().sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : Math.round((s[h - 1] + s[h]) / 2) }
 for (const k in out) console.log(k, JSON.stringify(out[k]), '| медиана без первого:', med(out[k].slice(1).map(x => x.ms)), 'мс', med(out[k].map(x => x.mb)), 'МБ')
