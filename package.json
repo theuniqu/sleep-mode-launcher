@@ -1,69 +1,21 @@
 {
-  "name": "sleep-mode-launcher",
-  "productName": "Sleep Mode Launcher",
-  "version": "2.3.1",
-  "description": "Minimal Minecraft launcher",
-  "main": "src/main/main.js",
+  "name": "sleep-mode-launcher-root",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Общие инструменты сборки: Electron и electron-builder. Сам лаунчер лежит в next/",
   "scripts": {
-    "start": "electron .",
-    "icons": "node tools/build-icons.js",
-    "dist": "electron-builder --win"
+    "dev": "npm --prefix next run dev",
+    "test": "npm --prefix next test",
+    "dist": "npm --prefix next run dist",
+    "icons": "node tools/build-icons.js"
   },
   "author": "Sleep Mode",
-  "license": "MIT",
-  "dependencies": {
-    "adm-zip": "^0.5.16"
-  },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/unbounded": "^5.3.0",
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8",
     "sharp": "^0.33.5"
-  },
-  "build": {
-    "appId": "app.sleepmode.launcher",
-    "productName": "Sleep Mode Launcher",
-    "copyright": "Sleep Mode",
-    "directories": {
-      "output": "dist"
-    },
-    "asar": true,
-    "files": [
-      "src/**",
-      "assets/brand/**",
-      "assets/icons/**",
-      "assets/wallpapers/*.jpg",
-      "assets/fonts/*.woff2",
-      "assets/ui/**",
-      "package.json",
-      "!assets/preview-sheet.png",
-      "!**/*.md"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "dir",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "assets/brand/icon.ico",
-      "artifactName": "${productName}-Setup-${version}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": "always",
-      "createStartMenuShortcut": true,
-      "shortcutName": "Sleep Mode Launcher",
-      "uninstallDisplayName": "Sleep Mode Launcher",
-      "deleteAppDataOnUninstall": false,
-      "installerIcon": "assets/brand/icon.ico",
-      "uninstallerIcon": "assets/brand/icon.ico"
-    }
   },
   "allowScripts": {
     "electron@33.4.11": true,

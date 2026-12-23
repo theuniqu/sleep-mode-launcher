@@ -1,4 +1,4 @@
-# Sleep Mode Launcher — переписанная версия (ветка `rewrite`)
+# Sleep Mode Launcher: код лаунчера
 
 Стек: TypeScript (строгий режим), Electron 33, React 18, Vite 6 (electron-vite), Vitest.
 
