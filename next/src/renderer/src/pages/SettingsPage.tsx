@@ -3,6 +3,7 @@ import { useSettings } from '../useSettings'
 import { AccountsPanel } from '../components/AccountsPanel'
 import { Range } from '../components/Range'
 import { Maintenance } from '../components/Maintenance'
+import { AiSettingsPanel } from '../components/AiSettingsPanel'
 import { UpdateBanner } from '../components/UpdateBanner'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
@@ -13,6 +14,7 @@ export function SettingsPage() {
   const [idError, setIdError] = useState('')
   const [memTotal, setMemTotal] = useState(0)
   const [gameRoot, setGameRoot] = useState('')
+  const [uninstallError, setUninstallError] = useState('')
   const [fieldError, setFieldError] = useState<Record<string, string>>({})
   useEffect(() => { void call('app:info').then(i => { setMemTotal(i.memTotal); setGameRoot(i.gameRoot) }) }, [s.gameDir])
   /** Сохраняет текстовое поле; текст ошибки главного процесса показывается под названием. */
@@ -83,6 +85,12 @@ export function SettingsPage() {
         <div className="row"><div><b>Папка данных игры</b><span className="hint" style={fieldError.gameDir ? { color: '#ff8a82' } : undefined}>{fieldError.gameDir || `Версии, библиотеки, сборки и миры. Сейчас: ${gameRoot || '…'}. Изменение вступает в силу сразу, файлы не переносятся`}</span></div>
           <input className="field" style={{ width: 260 }} placeholder="по умолчанию" defaultValue={s.gameDir} onBlur={e => { if (e.target.value.trim() !== s.gameDir) commit('gameDir', e.target.value) }} />
         </div>
+        <div className="row"><div><b>Мод скинов в новых сборках</b><span className="hint">В новые и импортированные сборки с Fabric, Forge, NeoForge или Quilt автоматически ставится мод скинов по сети (можно убрать в сборке)</span></div>
+          <label className="switch"><input type="checkbox" checked={s.autoSkinMod} onChange={e => void save({ autoSkinMod: e.target.checked })} /><i /></label>
+        </div>
+        <div className="row"><div><b>Автобуст для слабого компьютера</b><span className="hint">Если ПК слабый, при первом запуске сборки лаунчер сам включит лёгкие настройки графики (один раз, потом решаете вы)</span></div>
+          <label className="switch"><input type="checkbox" checked={s.autoBoost} onChange={e => void save({ autoBoost: e.target.checked })} /><i /></label>
+        </div>
         <div className="row"><div><b>Копировать миры после игры</b><span className="hint">Резервные копии миров по окончании игры</span></div>
           <label className="switch"><input type="checkbox" checked={s.autoBackup} onChange={e => void save({ autoBackup: e.target.checked })} /><i /></label>
         </div>
@@ -103,7 +111,15 @@ export function SettingsPage() {
             onBlur={e => { if (e.target.value.trim() !== s.discordAppId) save({ discordAppId: e.target.value }).then(() => setIdError(''), (err: Error) => setIdError(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))) }} />
         </div>
       </div>
+      <div className="section-title">ИИ-помощник по крашам</div>
+      <AiSettingsPanel />
       <Maintenance />
+      <div className="section-title">Удаление</div>
+      <div className="panel glass">
+        <div className="row"><div><b>Удалить лаунчер полностью</b><span className="hint" style={uninstallError ? { color: '#ff8a82' } : undefined}>{uninstallError || 'Программа, ярлыки, сборки, миры, скриншоты, аккаунты, настройки и кэши — без следов на компьютере'}</span></div>
+          <button className="btn danger" onClick={() => { setUninstallError(''); call('app:uninstall').catch((err: Error) => setUninstallError(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))) }}>Удалить</button>
+        </div>
+      </div>
     </>
   )
 }

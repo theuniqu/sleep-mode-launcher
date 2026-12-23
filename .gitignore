@@ -20,3 +20,27 @@ next/out/
 next/dist/
 
 modpacks/
+
+# секреты и личные данные — никогда не публиковать
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.pfx
+*.p12
+ai.json
+settings.json
+accounts.json
+skins.json
+instances.json
+*.broken
+*.bak
+*.tmp
+.claude/
+CLAUDE.md
+*.local.*
+last-crash.txt
+# рабочие заметки, не для публикации
+pulsevisuals-notes.md
+*-notes.md

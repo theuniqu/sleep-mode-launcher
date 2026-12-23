@@ -209,3 +209,39 @@ select option, select optgroup { background: #151518; color: #f1f1f4; } select o
 body.lowfx .nav-item.active::after, body.lowfx .btn.primary, body.lowfx .ncard, body.lowfx .rel, body.lowfx .play-dock { box-shadow: none !important; filter: none !important; }
 body.lowfx #wallpaper::before { background: hsl(var(--bgh) var(--bgs) 5%); }
 body.lowfx .hero2::before { display: none; }
+
+/* Авторские проекты */
+.author-card { flex-shrink: 0; border: 1px solid rgba(255, 255, 255, .1); border-radius: 3px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, #131316), #0d0d10); margin-top: 16px; overflow: hidden; }
+.author-top { display: flex; align-items: center; gap: 18px; padding: 22px 24px; border-bottom: 1px solid rgba(255, 255, 255, .07); flex-wrap: wrap; }
+.author-ico { width: 76px; height: 76px; border-radius: 18px; flex: none; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
+.author-head { flex: 1; min-width: 220px; } .author-head h3 { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
+.author-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.author-tags em { font-style: normal; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: #c9d3ee; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.author-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.author-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; padding: 22px 24px 26px; }
+@media (max-width: 900px) { .author-body { grid-template-columns: 1fr; } }
+.author-body h4 { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #8b93ab; font-weight: 700; }
+.author-about p { margin: 0 0 12px; line-height: 1.6; color: #d4d6e0; font-size: 14px; }
+.author-meta { margin-top: 14px; font-size: 12px; color: #8b93ab; }
+.author-in ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.author-in li { display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.author-in li b { font-size: 13px; } .author-in li span { font-size: 12.5px; color: #9aa0b6; line-height: 1.5; }.author-err { margin: 0; padding: 10px 24px; background: rgba(200, 80, 80, .14); color: #f0b4b4; font-size: 13px; border-bottom: 1px solid rgba(200, 80, 80, .3); }
+
+/* Монитор игры, перетаскивание файлов, проверка модов */
+.dock-stats { display: flex; gap: 8px; margin: 0 14px 8px; }
+.dock-stats span { flex: 1; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 3px; background: rgba(255, 255, 255, .03); display: grid; gap: 1px; }
+.dock-stats small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #8b93ab; } .dock-stats b { font-size: 13px; }
+.drop-veil { position: fixed; inset: 0; z-index: 9000; background: rgba(8, 10, 20, .78); display: grid; place-items: center; text-align: center; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); margin: 14px; pointer-events: none; }
+.drop-veil b { display: block; font-size: 22px; margin-bottom: 6px; } .drop-veil span { color: #9aa0b6; font-size: 13px; }
+.drop-note { position: fixed; right: 24px; bottom: 24px; z-index: 9100; max-width: 420px; padding: 12px 16px; border-radius: 3px; background: #14182b; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); font-size: 13px; line-height: 1.5; box-shadow: 0 10px 32px rgba(0, 0, 0, .5); }
+.drop-note.bad { border-color: rgba(220, 90, 90, .6); color: #f0b4b4; }
+.scan-badge { display: inline-block; padding: 1px 7px; border-radius: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; }
+.scan-badge.warn { background: rgba(214, 170, 80, .16); color: #e6c37a; border: 1px solid rgba(214, 170, 80, .4); }
+.scan-badge.danger { background: rgba(220, 90, 90, .16); color: #f0a0a0; border: 1px solid rgba(220, 90, 90, .5); }
+.scan-badge.ok { background: rgba(120, 190, 150, .12); color: #9fd2b4; border: 1px solid rgba(120, 190, 150, .35); }
+.scan-why { display: block; margin-top: 4px; font-size: 12px; color: #d9a3a3; }
+.dep-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dep-list em { font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 2px; border: 1px solid rgba(255, 255, 255, .14); color: #b8bdd0; }
+.dep-list em.miss { border-color: rgba(220, 90, 90, .55); color: #f0a0a0; }
+.i-head h1 { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.1; overflow-wrap: anywhere; } .i-head .play { flex-shrink: 0; }
+.inst .art .ver-big { font-size: 58px; font-weight: 900; letter-spacing: -.05em; line-height: 1; overflow: visible; white-space: nowrap; -webkit-text-stroke: 1.2px rgba(255, 255, 255, .32); }

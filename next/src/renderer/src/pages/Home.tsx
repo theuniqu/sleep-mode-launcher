@@ -6,23 +6,25 @@ import { UpdateBanner } from '../components/UpdateBanner'
 import { SkinDialog } from '../skin/SkinDialog'
 import { STEVE_ID, useActiveSkin } from '../skin/useActiveSkin'
 import { usePlay } from '../play'
+import { AiCrashHelper } from '../components/AiCrashHelper'
 import { CHANGELOG, kindOf, KIND_LABEL } from '../changelog'
-import { LOADER_NAMES, ago, playtime } from '../instanceArt'
+import { AUTHOR_NAMES, LOADER_NAMES, ago, playtime } from '../instanceArt'
 
 const fmtSpeed = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ/с` : `${Math.round(b / 1024)} КБ/с`)
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
-  const { selected, target, state, game, progress, error, crash, label, click, cancel, clearCrash } = usePlay()
+  const { selected: current, target, state, game, progress, error, crash, label, click, cancel, clearCrash } = usePlay()
   const [skinDialog, setSkinDialog] = useState(false)
   const { skin, skins, accounts, reload: reloadSkin } = useActiveSkin()
   const activeAcc = accounts.list.find(a => a.id === accounts.active) ?? null
+  const selected = current && !AUTHOR_NAMES.includes(current.name) ? current : null // авторская сборка на главной не показывается
   const preparing = game.busy && !game.running
   const title = selected ? selected.name : `Minecraft ${target?.versionId ?? '…'}`
   const ver = (target?.versionId ?? '').split('.').slice(0, 2).join('.')
   const about = selected
     ? `${playtime(selected.playedMs) === '—' ? 'Ещё не запускалась' : `${playtime(selected.playedMs)} в игре`} · последний запуск: ${ago(selected.lastPlayed)}`
-    : 'Быстрый запуск без сборки: чистая игра выбранной версии.'
+    : current ? 'Запуск выбранной сборки кнопкой слева.' : 'Быстрый запуск без сборки: чистая игра выбранной версии.'
 
   return (
     <>
@@ -74,6 +76,7 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
               ))}
             </div>
           )}
+          {crash.instanceId && <AiCrashHelper instanceId={crash.instanceId} onSettings={() => { clearCrash(); onNavigate('settings') }} />}
           <button className="btn sm" style={{ marginTop: 12 }} onClick={clearCrash}>Закрыть</button>
         </div>
       )}

@@ -2,11 +2,12 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { cloneInstanceDir } from './shared'
 import type { GfxProfile, Instance, InstanceDraft, Loader, ResEntry } from '@shared/ipc'
 
 export const LOADERS: Loader[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge']
 export const COVERS = ['night', 'dawn', 'nether', 'end', 'deep', 'taiga']
-export const ICONS = ['cube', 'moon', 'pickaxe', 'sword', 'gem', 'leaf', 'flame', 'bolt', 'star', 'heart', 'mountain', 'compass', 'wave', 'crown', 'rocket', 'tree']
+export const ICONS = ['cube', 'moon', 'pickaxe', 'sword', 'gem', 'leaf', 'flame', 'bolt', 'star', 'heart', 'mountain', 'compass', 'wave', 'crown', 'rocket', 'tree', 'forest', 'trail']
 const ID_RE = /^[\w-]{1,64}$/
 const FILE_RE = /^[^\\/:*?"<>|]+$/
 
@@ -44,7 +45,7 @@ export function duplicate(root: string, list: Instance[], id: string, now = Date
   const nid = newId || `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`
   const copy: Instance = { ...src, id: nid, name: `${src.name} копия`.slice(0, 40), created: now, lastPlayed: null, playedMs: 0, favorite: false }
   const from = instDir(root, id), to = instDir(root, nid)
-  if (fs.existsSync(from)) fs.cpSync(from, to, { recursive: true, filter: p => !/[\\/](logs|crash-reports|screenshots)([\\/]|$)/.test(p) })
+  if (fs.existsSync(from)) cloneInstanceDir(from, to) // моды и ресурсы — ссылками: копия мгновенная и не занимает места
   return [...list, copy]
 }
 
@@ -108,4 +109,11 @@ export function applyProfile(root: string, id: string, profile: GfxProfile): num
   fs.writeFileSync(tmp, lines.join('\n') + '\n')
   fs.renameSync(tmp, file)
   return Object.keys(p).length
+}
+
+/** Слабый ПК и сборка, у которой профиль графики ещё не выбирали: включает «Слабый ПК» один раз. Возвращает true, если настройки менялись. */
+export function boostIfWeak(root: string, inst: Pick<Instance, 'id' | 'gfx'>, weak = recommend().profile === 'low'): boolean {
+  if (!weak || inst.gfx) return false
+  applyProfile(root, inst.id, 'low')
+  return true
 }

@@ -12,6 +12,14 @@ import * as store from './store'
 import * as versions from './engine/versions'
 import { GameSession, gameStatus, listJava, loaderVersions } from './session'
 import * as mods from './engine/mods'
+import * as modscan from './engine/modscan'
+import * as skinmod from './engine/skinmod'
+import * as borya from './engine/borya'
+import * as aifix from './engine/aifix'
+import * as crashEng from './engine/crash'
+import { maskProxy, parseProxy } from './engine/aiproxy'
+import * as shared from './engine/shared'
+import * as moddeps from './engine/moddeps'
 import * as modrinth from './engine/modrinth'
 import * as backups from './engine/backups'
 import * as packs from './engine/packs'
@@ -22,6 +30,10 @@ import { UpdateService } from './update'
 import * as ms from './engine/msauth'
 import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
+import { startUninstall } from './uninstall'
+import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
+import sleepAdventures from './bundled/sleep-adventures.mrpack?asset'
+import boryaJar from './bundled/borya.jar?asset'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
 
@@ -53,7 +65,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     if (event === 'mc:status') { presence.status(payload as IpcEvents['mc:status']); hooks.gameStatus?.(payload as IpcEvents['mc:status']) }
     const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send(event, payload)
   }
-  const session = new GameSession(send, l => presence.line(l))
+  const session = new GameSession(send, l => presence.line(l), () => { const w = getWindow(); return Boolean(w && !w.isDestroyed() && w.isVisible() && !w.isMinimized()) })
   setTimeout(() => presence.apply(), 1500)
   const guard = async <T extends object>(fn: () => Promise<T>): Promise<{ ok: true } & T | { ok: false; error: string }> => {
     try { return { ok: true as const, ...(await fn()) } } catch (e) { return { ok: false as const, error: (e as Error).message } }
@@ -63,17 +75,27 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     if (!inst) throw new Error('Сборка не найдена')
     return inst
   }
+  const aiPublic = () => { const a = store.ai.read(); return { baseUrl: a.baseUrl, model: a.model, proxy: maskProxy(store.unseal(a.proxy)), keySet: Boolean(store.unseal(a.key)) } }
+  const aiConfig = (): aifix.AiConfig => { const a = store.ai.read(); return { baseUrl: a.baseUrl, model: a.model, key: store.unseal(a.key), proxy: store.unseal(a.proxy) } }
   const validId = (id: string): string => { if (!/^[\w-]{1,64}$/.test(id)) throw new Error('Недопустимый идентификатор'); return id }
   const progress = (p: Progress) => send('packs:progress', p)
   /** Создаёт сборку из распакованного описания и ставит файлы. */
-  const importPack = async (inspected: ReturnType<typeof packs.inspectPack>, fallbackName: string): Promise<PackImportResult> => {
+  const importPack = async (inspected: ReturnType<typeof packs.inspectPack>, fallbackName: string, extra: Partial<Instance> = {}): Promise<PackImportResult> => {
     const p = inspected.pack
     const name = (inspected.kind === 'curseforge' ? inspected.pack.name : inspected.pack.index.name) || fallbackName
     const list = store.instances.read().slice()
-    const instance: Instance = { id: crypto.randomUUID(), name: String(name).slice(0, 40), mc: p.mc, loader: p.loader, loaderVersion: p.loaderVersion ?? undefined, created: Date.now(), lastPlayed: null, playedMs: 0 }
+    const instance: Instance = { id: crypto.randomUUID(), name: String(name).slice(0, 40), mc: p.mc, loader: p.loader, loaderVersion: p.loaderVersion ?? undefined, created: Date.now(), lastPlayed: null, playedMs: 0, ...extra }
     const dir = path.join(store.gameRoot(), 'instances', instance.id)
-    const res = inspected.kind === 'curseforge' ? await packs.applyCfPack(inspected.pack, dir, { onProgress: progress }) : await packs.applyMrPack(inspected.pack, dir, { onProgress: progress })
+    let res: Awaited<ReturnType<typeof packs.applyMrPack>>
+    try {
+      res = inspected.kind === 'curseforge' ? await packs.applyCfPack(inspected.pack, dir, { onProgress: progress }) : await packs.applyMrPack(inspected.pack, dir, { onProgress: progress })
+    } catch (e) {
+      // сборка не дошла до списка: недоустановленную папку не оставляем
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+      throw e
+    }
     store.instances.write([...list, instance])
+    if (store.getSettings().autoSkinMod) void skinmod.autoInstall(store.gameRoot(), instance)
     return { instance, ...res }
   }
   const updates = new UpdateService(send, quit)
@@ -140,6 +162,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       if (r.canceled || !file) throw new Error('Отменено')
       return importPack(packs.inspectPack(file), path.basename(file).replace(/\.(mrpack|zip)$/i, ''))
     }),
+    // Авторские сборки лежат внутри лаунчера: ставятся одной кнопкой на странице «Авторские проекты»
+    'packs:author': (name) => guard(async () => {
+      const AUTHOR: Record<string, { file: string; icon: string }> = { 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
+      const author = AUTHOR[name]
+      if (!author) throw new Error('Неизвестная авторская сборка')
+      if (store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
+      const tmp = path.join(app.getPath('temp'), `sml-author-${Date.now()}.mrpack`)
+      fs.copyFileSync(author.file, tmp)
+      try { return await importPack(packs.inspectPack(tmp), name, { name, icon: author.icon, favorite: true }) } finally { fs.rmSync(tmp, { force: true }) }
+    }),
     'packs:install': (projectId) => guard(async () => importPack({ kind: 'mrpack', pack: packs.readMrIndex(await packs.fetchMrPack(store.gameRoot(), projectId)) }, 'Сборка')),
     'packs:export': (id, opts) => guard(async () => {
       const inst = instOf(validId(id))
@@ -163,6 +195,36 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       const plan = await modrinth.plan(projectId, { loader: inst.loader, mc: inst.mc }, have)
       return { files: await mods.installPlan(root, id, plan, { onProgress }) }
     }),
+    'skinmod:status': (id) => guard(async () => ({ status: skinmod.status(store.gameRoot(), instOf(validId(id))) })),
+    'skinmod:install': (id) => guard(async () => { const inst = instOf(validId(id)); await skinmod.install(store.gameRoot(), inst); return { status: skinmod.status(store.gameRoot(), inst) } }),
+    'borya:status': (id) => guard(async () => ({ status: borya.status(store.gameRoot(), instOf(validId(id))) })),
+    'borya:install': (id) => guard(async () => { const inst = instOf(validId(id)); await borya.install(store.gameRoot(), inst, boryaJar); return { status: borya.status(store.gameRoot(), inst) } }),
+    'borya:remove': (id) => guard(async () => { const inst = instOf(validId(id)); borya.remove(store.gameRoot(), inst); return { status: borya.status(store.gameRoot(), inst) } }),
+    'skinmod:remove': (id) => guard(async () => { const inst = instOf(validId(id)); skinmod.remove(store.gameRoot(), inst); return { status: skinmod.status(store.gameRoot(), inst) } }),
+    'share:scan': () => guard(async () => ({ scan: await shared.scan(store.gameRoot()) })),
+    'share:run': () => guard(async () => shared.share(store.gameRoot())),
+    'mods:scan': (id) => guard(async () => { validId(id); return { rows: await modscan.scan(store.gameRoot(), id, (done, total) => send('mods:scanProgress', { instanceId: id, done, total })) } }),
+    'mods:deps': (id) => guard(async () => ({ deps: await moddeps.deps(store.gameRoot(), validId(id)) })),
+    // Файлы, брошенные в окно: .jar — в моды выбранной сборки, .mrpack/.zip — установка сборки
+    'drop:files': (paths) => guard(async () => {
+      const out: { mods: string[]; imported: string[]; skipped: string[] } = { mods: [], imported: [], skipped: [] }
+      for (const p of paths.slice(0, 40)) {
+        if (typeof p !== 'string' || !path.isAbsolute(p) || !fs.existsSync(p) || !fs.statSync(p).isFile()) { out.skipped.push(path.basename(String(p))); continue }
+        const name = path.basename(p)
+        if (/\.jar$/i.test(name)) {
+          const id = store.getSettings().selectedInstance
+          const inst = id ? store.instances.read().find(i => i.id === id) : null
+          if (!inst || inst.loader === 'vanilla') throw new Error('Чтобы добавить мод, выберите сборку с загрузчиком (Fabric, Forge, NeoForge или Quilt)')
+          const dir = mods.modsDir(store.gameRoot(), inst.id)
+          fs.mkdirSync(dir, { recursive: true })
+          fs.copyFileSync(p, path.join(dir, name))
+          out.mods.push(name)
+        } else if (/\.(mrpack|zip)$/i.test(name)) {
+          try { out.imported.push((await importPack(packs.inspectPack(p), name.replace(/\.(mrpack|zip)$/i, ''))).instance.name) } catch { out.skipped.push(name) }
+        } else out.skipped.push(name)
+      }
+      return out
+    }),
     'mods:updates': (id) => guard(async () => { const inst = instOf(validId(id)); return { updates: await mods.checkUpdates(store.gameRoot(), id, { loader: inst.loader, mc: inst.mc }) } }),
     'mods:update': (id, file, update) => guard(async () => ({ file: await mods.applyUpdate(store.gameRoot(), validId(id), file, update) })),
     'mc:play': (req) => session.play(req),
@@ -175,6 +237,16 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'loader:versions': async (loader, mc) => { try { return { ok: true, versions: await loaderVersions(loader, mc) } } catch (e) { return { ok: false, error: (e as Error).message } } },
     'settings:get': () => store.getSettings(),
     'settings:set': (patch) => { const r = store.patchSettings(sanitizeSettings(patch)); if ('discordRpc' in patch || 'discordAppId' in patch) setImmediate(() => presence.apply()); return r },
+    'app:uninstall': async () => {
+      if (session.state().running) throw new Error('Сначала закройте игру')
+      const r = await dialog.showMessageBox({ type: 'warning', title: 'Sleep Mode Launcher', message: 'Удалить Sleep Mode Launcher полностью?',
+        detail: 'Будут удалены программа, ярлыки и все данные: сборки, миры, скриншоты, резервные копии, аккаунты, настройки и кэши. Вернуть их будет нельзя.',
+        buttons: ['Удалить всё', 'Отмена'], defaultId: 1, cancelId: 1, noLink: true })
+      if (r.response !== 0) return { started: false }
+      await startUninstall(true, store.getSettings().gameDir || null)
+      setTimeout(() => app.exit(0), 300)
+      return { started: true }
+    },
     'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem() }),
     'versions:list': async (force) => {
       try { return { ok: true, ...(await versions.list(store.gameRoot(), { force })) } } catch (e) { return { ok: false, error: (e as Error).message } }
@@ -188,7 +260,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
         const old = list[idx]!
         // версию игры и загрузчик у существующей сборки без явной просьбы не меняем; null в черновике означает «сбросить»
         list[idx] = { ...old, ...instances.normalize(draft, old) }
-      } else list.push({ created: Date.now(), lastPlayed: null, playedMs: 0, ...instances.normalize(draft), id: crypto.randomUUID() })
+      } else {
+        const fresh: Instance = { created: Date.now(), lastPlayed: null, playedMs: 0, ...instances.normalize(draft), id: crypto.randomUUID() }
+        list.push(fresh)
+        if (store.getSettings().autoSkinMod) void skinmod.autoInstall(store.gameRoot(), fresh)
+      }
       return store.instances.write(list)
     },
     'inst:duplicate': (id) => store.instances.write(instances.duplicate(store.gameRoot(), store.instances.read(), validId(id), Date.now(), crypto.randomUUID())),
@@ -207,6 +283,49 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       if (st.running && st.instanceId === id) throw new Error('Закройте игру: она перезапишет настройки при выходе')
       const params = instances.applyProfile(store.gameRoot(), id, profile)
       return { params, instances: store.instances.write(store.instances.read().map(x => (x.id === id ? { ...x, gfx: profile } : x))) }
+    }),
+    'ai:get': () => aiPublic(),
+    'ai:set': (patch) => guard(async () => {
+      const cur = store.ai.read()
+      const next = { ...cur }
+      if (patch.baseUrl !== undefined) { const b = patch.baseUrl.trim().replace(/\/+$/, ''); if (b) { const u = new URL(b); if (u.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error('Адрес ИИ должен начинаться с https://') } next.baseUrl = b }
+      if (patch.model !== undefined) next.model = patch.model.trim().slice(0, 120)
+      if (patch.proxy !== undefined) { const p = patch.proxy.trim(); if (p) parseProxy(p); next.proxy = store.seal(p) }
+      if (patch.key !== undefined) next.key = store.seal(patch.key.trim())
+      store.ai.write(next)
+      return { settings: aiPublic() }
+    }),
+    'ai:test': () => guard(async () => ({ reply: (await aifix.chat(aiConfig(), [{ role: 'user', content: 'Ответь одним словом: готов' }])).slice(0, 80) })),
+    'ai:diagnose': (id) => guard(async () => {
+      const inst = instOf(validId(id))
+      const dir = path.join(store.gameRoot(), 'instances', inst.id)
+      const ls = (sub: string) => { try { return fs.readdirSync(path.join(dir, sub)).filter(f => !f.startsWith('.')) } catch { return [] as string[] } }
+      const ctx: aifix.AiContext = { modFiles: ls('mods').filter(f => /\.jar$/i.test(f)), configFiles: ls('config').filter(f => fs.statSync(path.join(dir, 'config', f)).isFile()), totalRamMb: Math.round(os.totalmem() / 1048576), ramMb: inst.ramMb, mc: inst.mc, loader: inst.loader, username: store.getSettings().username }
+      const log = crashEng.collect(dir, 0)
+      if (!log.trim()) throw new Error('Нет лога или отчёта о краше для этой сборки')
+      return { plan: await aifix.diagnose(aiConfig(), log, ctx) }
+    }),
+    'ai:apply': (id, actions) => guard(async () => {
+      const inst = instOf(validId(id))
+      const root = store.gameRoot()
+      const dir = path.join(root, 'instances', inst.id)
+      const ls = (sub: string) => { try { return fs.readdirSync(path.join(dir, sub)) } catch { return [] as string[] } }
+      // повторная проверка: интерфейсу не доверяем
+      const ctx: aifix.AiContext = { modFiles: ls('mods'), configFiles: ls('config'), totalRamMb: Math.round(os.totalmem() / 1048576), mc: inst.mc, loader: inst.loader }
+      const plan = aifix.validatePlan({ actions }, ctx)
+      const done: string[] = []; const failed: string[] = []
+      const patchInst = (p: Partial<Instance>) => store.instances.write(store.instances.read().map(x => x.id === inst.id ? { ...x, ...p } : x))
+      for (const a of plan.actions) {
+        try {
+          if (a.type === 'disable_mod') { mods.toggle(root, inst.id, a.file); done.push(`Мод ${a.file} отключён`) }
+          else if (a.type === 'set_ram') { patchInst({ ramMb: a.mb }); done.push(`Память сборки: ${a.mb} МБ`) }
+          else if (a.type === 'auto_java') { patchInst({ javaPath: undefined }); done.push('Java выбирается автоматически') }
+          else if (a.type === 'reset_jvm_args') { patchInst({ jvmArgs: '' }); done.push('Свои JVM-аргументы убраны') }
+          else if (a.type === 'remove_config') { const f = path.join(dir, 'config', a.file); fs.renameSync(f, `${f}.bak-${Date.now()}`); done.push(`Конфиг ${a.file} убран (копия .bak)`) }
+          else if (a.type === 'repair_files') { const r = await session.repair({ instanceId: inst.id, versionId: inst.mc, loader: inst.loader, loaderVersion: inst.loaderVersion }); if (r.ok) done.push('Файлы игры проверены'); else failed.push('Проверка файлов: ' + r.error) }
+        } catch (e) { failed.push(`${a.type}: ${(e as Error).message}`) }
+      }
+      return { done, failed: failed.concat(plan.rejected ? [`Отклонено лаунчером: ${plan.rejected}`] : []) }
     }),
     'acc:list': accountList,
     'acc:addOffline': (name) => accountsSvc.addOffline(name),

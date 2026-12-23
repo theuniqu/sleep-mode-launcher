@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { GfxProfile, Instance, Loader, LoaderVersionEntry, ModRow, PlayState, ResEntry } from '@shared/ipc'
+import type { BoryaStatus, GfxProfile, Instance, Loader, LoaderVersionEntry, ModDep, ModRow, PlayState, ResEntry, ScanRow, SkinModStatus } from '@shared/ipc'
 import { call } from '../api'
 import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
@@ -80,18 +80,72 @@ function Overview({ inst, onChange, onBack }: { inst: Instance; onChange: (l: In
 function Mods({ inst, onCatalog }: { inst: Instance; onCatalog: () => void }) {
   const [mods, setMods] = useState<ModRow[] | null>(null)
   const [error, setError] = useState('')
+  const [scan, setScan] = useState<Record<string, ScanRow> | null>(null)
+  const [scanning, setScanning] = useState<{ done: number; total: number } | null>(null)
+  const [deps, setDeps] = useState<Record<string, ModDep[]> | null>(null)
+  const [skin, setSkin] = useState<SkinModStatus | null>(null)
+  const [skinBusy, setSkinBusy] = useState(false)
+  const [borya, setBorya] = useState<BoryaStatus | null>(null)
+  const [boryaBusy, setBoryaBusy] = useState(false)
+  useEffect(() => { void call('borya:status', inst.id).then(r => { if (r.ok) setBorya(r.status) }) }, [inst.id, mods?.length])
+  const toggleBorya = async () => {
+    if (!borya) return
+    setBoryaBusy(true); setError('')
+    const r = await call(borya.installed ? 'borya:remove' : 'borya:install', inst.id)
+    setBoryaBusy(false)
+    if (r.ok) { setBorya(r.status); void load() } else setError(r.error)
+  }
+  useEffect(() => { void call('skinmod:status', inst.id).then(r => { if (r.ok) setSkin(r.status) }) }, [inst.id, mods?.length])
+  const toggleSkin = async () => {
+    if (!skin) return
+    setSkinBusy(true); setError('')
+    const r = await call(skin.installed ? 'skinmod:remove' : 'skinmod:install', inst.id)
+    setSkinBusy(false)
+    if (r.ok) { setSkin(r.status); void load() } else setError(r.error)
+  }
   const load = useCallback(async () => { const r = await call('mods:list', inst.id); if (r.ok) setMods(r.mods); else setError(r.error) }, [inst.id])
   useEffect(() => { void load() }, [load])
+  useEffect(() => { void call('mods:deps', inst.id).then(r => { if (r.ok) setDeps(r.deps) }) }, [inst.id, mods?.length])
+  const runScan = async () => {
+    setError(''); setScanning({ done: 0, total: mods?.length ?? 0 })
+    const off = window.api.on('mods:scanProgress', p => { if (p.instanceId === inst.id) setScanning({ done: p.done, total: p.total }) })
+    const r = await call('mods:scan', inst.id)
+    off(); setScanning(null)
+    if (r.ok) setScan(Object.fromEntries(r.rows.map(x => [x.file, x]))); else setError(r.error)
+  }
+  const bad = scan ? Object.values(scan).filter(x => x.level !== 'ok') : []
   if (inst.loader === 'vanilla') return <div className="empty glass"><b>У этой сборки нет загрузчика модов</b>Выберите Fabric, Quilt, Forge или NeoForge на вкладке «Настройки»</div>
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="muted">{mods ? `Установлено: ${mods.length}` : 'Загрузка…'}</span><button className="btn primary" onClick={onCatalog}>Каталог модов</button></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="muted">{mods ? `Установлено: ${mods.length}` : 'Загрузка…'}</span><div style={{ display: 'flex', gap: 8 }}><button className="btn" disabled={!!scanning || !mods?.length} onClick={() => void runScan()}>{scanning ? `Проверка ${scanning.done}/${scanning.total}…` : 'Проверить на вирусы'}</button><button className="btn primary" onClick={onCatalog}>Каталог модов</button></div></div>
+      {skin?.supported && (
+        <div className="panel glass" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b>Скины по сети</b>{skin.installed && <span className="scan-badge ok">включены</span>}</div>
+            <span className="hint" style={{ display: 'block', marginTop: 4 }}>{skin.installed ? 'В игре виден ваш скин из лаунчера и скины других игроков.' : 'Мод CustomSkinLoader: ваш скин из лаунчера и скины других игроков в игре.'}</span>
+            <span className="hint" style={{ display: 'block' }}>Чтобы друзья видели ваш скин, загрузите его на Ely.by под тем же ником.</span>
+          </div>
+          <button className={`btn ${skin.installed ? '' : 'primary'}`} disabled={skinBusy} onClick={() => void toggleSkin()}>{skinBusy ? 'Подождите…' : skin.installed ? 'Удалить' : 'Установить'}</button>
+        </div>
+      )}
+      {borya && (
+        <div className="panel glass" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b>Боря — друг в игре</b>{borya.installed && <span className="scan-badge ok">установлен</span>}</div>
+            <span className="hint" style={{ display: 'block', marginTop: 4 }}>{borya.supported ? 'Чёрный кот-компаньон: живёт рядом, помогает в шахте, на ферме и в бою, учится у вас. Нужен Fabric API, он поставится сам.' : `Для этой сборки недоступен. ${borya.reason}`}</span>
+          </div>
+          <button className={`btn ${borya.installed ? '' : 'primary'}`} disabled={boryaBusy || (!borya.supported && !borya.installed)} onClick={() => void toggleBorya()}>{boryaBusy ? 'Подождите…' : borya.installed ? 'Удалить' : 'Добавить в сборку'}</button>
+        </div>
+      )}
+      {scan && <div className="panel glass" style={{ padding: 14 }}><b>{bad.length ? `Подозрительных модов: ${bad.length} из ${Object.keys(scan).length}` : `Проверено модов: ${Object.keys(scan).length}. Ничего подозрительного не найдено`}</b><span className="hint" style={{ display: 'block', marginTop: 4 }}>Это эвристика, а не антивирус: она ищет кражу токенов и паролей, майнеры и скрытую загрузку программ. Метка «проверьте» не значит, что мод вредный.</span></div>}
       {error && <div className="muted" style={{ color: '#ff8a82' }}>{error}</div>}
       <div className="panel glass">
         {mods?.length === 0 && <div className="row"><span className="muted">Модов пока нет. Откройте каталог и установите первые</span></div>}
         {mods?.map(m => (
           <div key={m.file} className="row">
-            <div style={{ minWidth: 0 }}><b style={{ opacity: m.enabled ? 1 : .5 }}>{m.info?.title ?? m.file}</b><span className="hint">{m.info ? `${m.info.version} · ` : ''}{fmtSize(m.size)}{m.enabled ? '' : ' · отключён'}</span></div>
+            <div style={{ minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b style={{ opacity: m.enabled ? 1 : .5 }}>{m.info?.title ?? m.file}</b>{scan?.[m.file] && scan[m.file]!.level !== 'ok' && <span className={`scan-badge ${scan[m.file]!.level}`}>{scan[m.file]!.level === 'danger' ? 'опасно' : 'проверьте'}</span>}</div><span className="hint">{m.info ? `${m.info.version} · ` : ''}{fmtSize(m.size)}{m.enabled ? '' : ' · отключён'}</span>
+              {scan?.[m.file] && scan[m.file]!.level !== 'ok' && <span className="scan-why">{scan[m.file]!.reasons.join('; ')}</span>}
+              {deps?.[m.file] && <div className="dep-list">{deps[m.file]!.map(d => <em key={d.projectId} className={d.installed ? '' : 'miss'} title={d.installed ? 'Установлен' : 'Не установлен: мод может не запуститься'}>{d.installed ? '✓' : '✗'} нужен {d.title}</em>)}</div>}</div>
             <div className="ctl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <label className="switch"><input type="checkbox" checked={m.enabled} onChange={async () => { await call('mods:toggle', inst.id, m.file); void load() }} /><i /></label>
               <button className="btn sm" onClick={async () => { if (window.confirm(`Удалить «${m.info?.title ?? m.file}»?`)) { await call('mods:remove', inst.id, m.file); void load() } }}>Удалить</button>
