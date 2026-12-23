@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sleep Mode Launcher Rust",
+  "version": "0.1.0",
+  "identifier": "app.sleepmode.launcher.rust",
+  "build": { "frontendDist": "../next/out/renderer" },
+  "app": { "windows": [], "security": { "csp": null } },
+  "bundle": { "active": true, "targets": ["nsis"], "icon": ["../next/build/icon.ico"] }
+}

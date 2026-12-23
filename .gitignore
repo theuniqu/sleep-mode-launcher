@@ -44,3 +44,6 @@ last-crash.txt
 # рабочие заметки, не для публикации
 pulsevisuals-notes.md
 *-notes.md
+
+rust/target/
+rust/gen/
