@@ -29,6 +29,7 @@ export function AccountsPanel() {
   const ownId = !builtin || Boolean(settings.msClientId) // поле нужно, только если нет встроенного Client ID или игрок уже указал свой
 
   const active = accounts.list.find(a => a.id === accounts.active) ?? null
+  const licensed = accounts.list.some(a => a.type === 'microsoft') // игра по нику открывается после входа с лицензией
   const act = async (fn: () => Promise<unknown>) => { setError(''); try { await fn() } catch (e) { setError((e as Error).message) } await reload() }
   const login = async () => {
     setError('')
@@ -42,14 +43,14 @@ export function AccountsPanel() {
   return (
     <>
       <div className="panel glass">
-        {accounts.list.length === 0 && <div className="row"><div><b>Профилей пока нет</b><span className="hint">Создайте офлайн-профиль по нику или войдите через Microsoft</span></div></div>}
+        {accounts.list.length === 0 && <div className="row"><div><b>Профилей пока нет</b><span className="hint">Войдите через Microsoft в аккаунт, где куплен Minecraft</span></div></div>}
         {accounts.list.map(a => {
           const skin = a.skinId ? skins.find(s => s.id === a.skinId) : undefined
           return (
             <div key={a.id} className="row">
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <Head data={skin?.data ?? null} />
-                <div><b>{a.name}</b><span className="hint">{a.type === 'microsoft' ? 'Microsoft-аккаунт' : 'Офлайн-профиль'}</span></div>
+                <div><b>{a.name}</b><span className="hint">{a.type === 'microsoft' ? 'Microsoft-аккаунт' : licensed ? 'Офлайн-профиль' : 'Офлайн-профиль · нужен вход с лицензией'}</span></div>
               </div>
               <div className="ctl" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 {a.id === accounts.active ? <span className="badge ok">Активный</span> : <button className="btn sm" onClick={() => void act(() => call('acc:setActive', a.id))}>Использовать</button>}
@@ -78,10 +79,10 @@ export function AccountsPanel() {
           </div>
         )}
         <div className="row">
-          <div><b>Новый офлайн-профиль</b><span className="hint">Ник: 3–16 символов, латиница, цифры, _</span></div>
+          <div><b>Новый офлайн-профиль</b><span className="hint">{licensed ? 'Ник: 3–16 символов, латиница, цифры, _' : 'Доступен после входа через Microsoft в аккаунт с купленным Minecraft'}</span></div>
           <div className="ctl" style={{ display: 'flex', gap: 8 }}>
-            <input className="field" placeholder="Ник" value={nick} onChange={e => setNick(e.target.value)} style={{ width: 160 }} />
-            <button className="btn primary" disabled={nick.trim().length < 3} onClick={() => void act(async () => { await call('acc:addOffline', nick); setNick('') })}>Добавить</button>
+            <input className="field" placeholder="Ник" value={nick} disabled={!licensed} onChange={e => setNick(e.target.value)} style={{ width: 160 }} />
+            <button className="btn primary" disabled={!licensed || nick.trim().length < 3} onClick={() => void act(async () => { await call('acc:addOffline', nick); setNick('') })}>Добавить</button>
             <button className="btn" onClick={() => setDialog(true)}>Скин…</button>
           </div>
         </div>

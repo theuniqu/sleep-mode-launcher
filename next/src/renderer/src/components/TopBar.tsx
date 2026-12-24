@@ -35,7 +35,7 @@ export function TopBar({ page, onNavigate }: { page: PageId; onNavigate: (p: Pag
       {active?.type !== 'microsoft' && <MsLogin compact={Boolean(active)} onSettings={() => onNavigate('settings')} />}
       <button className="acct" onClick={() => onNavigate('settings')}>
         {active && head ? <img className="avatar" src={head} alt="" style={{ imageRendering: 'pixelated' }} /> : <div className="avatar">{(active?.name ?? '?')[0]?.toUpperCase()}</div>}
-        <div><b>{active?.name ?? 'По нику'}</b><small>{active ? (active.type === 'microsoft' ? 'Microsoft-аккаунт' : 'Офлайн-профиль') : 'Без лицензии'}</small></div>
+        <div><b>{active?.name ?? 'Нет профиля'}</b><small>{active ? (active.type === 'microsoft' ? 'Microsoft-аккаунт' : 'Офлайн-профиль') : 'Нужен вход'}</small></div>
       </button>
     </header>
   )
