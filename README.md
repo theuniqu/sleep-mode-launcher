@@ -6,6 +6,10 @@
 
 **Минималистичный лаунчер Minecraft Java Edition**
 
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
+Неофициальный лаунчер. За него отвечает автор, Sleep Mode ([theuniqu](https://github.com/theuniqu)), а не Mojang или Microsoft.
+
 [![Скачать](https://img.shields.io/github/v/release/theuniqu/sleep-mode-launcher?label=%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C&style=for-the-badge&color=D2A6D4)](https://github.com/theuniqu/sleep-mode-launcher/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-1f6feb?style=for-the-badge)
 

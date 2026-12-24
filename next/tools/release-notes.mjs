@@ -10,4 +10,5 @@ if (!entry) { console.error(`В changelog.ts нет записи для верс
 const lines = [...entry.added, ...entry.improved, ...entry.fixed].map(t => `- ${t}`)
 const file = process.argv[2]
 if (file) lines.push('', `SHA-256 \`${path.basename(file)}\`:`, '```', createHash('sha256').update(fs.readFileSync(file)).digest('hex'), '```')
+lines.push('', 'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.')
 console.log(lines.join('\n'))
