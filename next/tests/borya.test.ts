@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import * as borya from '../src/main/engine/borya'
+import { borya, modSwitch } from '../src/main/engine/bundledmod'
 
 let root: string
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'borya-')) })
@@ -29,5 +29,13 @@ describe('мод Боря', () => {
   })
   it('на неподходящей сборке отказывает', async () => {
     await expect(borya.install(root, { id: 'a', loader: 'forge', mc: '1.21.1' }, 'x')).rejects.toThrow()
+  })
+  it('выключатели модов ставятся отдельно и Борю не трогают', async () => {
+    fs.mkdirSync(dir(), { recursive: true })
+    for (const f of ['fabric-api-0.1.jar', 'mcfriend.jar']) fs.writeFileSync(path.join(dir(), f), 'x')
+    const src = path.join(root, 's.jar'); fs.writeFileSync(src, 'jar'); const inst = { id: 'a', loader: 'fabric' as const, mc: '1.21.1' }
+    expect(await modSwitch.install(root, inst, src)).toEqual(['sleepswitch.jar'])
+    expect(modSwitch.remove(root, inst)).toBe(true)
+    expect(fs.readdirSync(dir()).sort()).toEqual(['fabric-api-0.1.jar', 'mcfriend.jar'])
   })
 })

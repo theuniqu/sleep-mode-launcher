@@ -14,7 +14,7 @@ import { GameSession, gameStatus, listJava, loaderVersions } from './session'
 import * as mods from './engine/mods'
 import * as modscan from './engine/modscan'
 import * as skinmod from './engine/skinmod'
-import * as borya from './engine/borya'
+import { borya, modSwitch } from './engine/bundledmod'
 import * as aifix from './engine/aifix'
 import * as crashEng from './engine/crash'
 import { maskProxy, parseProxy } from './engine/aiproxy'
@@ -35,6 +35,7 @@ import { startUninstall } from './uninstall'
 import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
 import sleepAdventures from './bundled/sleep-adventures.mrpack?asset'
 import boryaJar from './bundled/borya.jar?asset'
+import switchJar from './bundled/sleepswitch.jar?asset'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
 
@@ -206,6 +207,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'borya:status': (id) => guard(async () => ({ status: borya.status(store.gameRoot(), instOf(validId(id))) })),
     'borya:install': (id) => guard(async () => { const inst = instOf(validId(id)); await borya.install(store.gameRoot(), inst, boryaJar); return { status: borya.status(store.gameRoot(), inst) } }),
     'borya:remove': (id) => guard(async () => { const inst = instOf(validId(id)); borya.remove(store.gameRoot(), inst); return { status: borya.status(store.gameRoot(), inst) } }),
+    'modswitch:status': (id) => guard(async () => ({ status: modSwitch.status(store.gameRoot(), instOf(validId(id))) })),
+    'modswitch:install': (id) => guard(async () => { const inst = instOf(validId(id)); await modSwitch.install(store.gameRoot(), inst, switchJar); return { status: modSwitch.status(store.gameRoot(), inst) } }),
+    'modswitch:remove': (id) => guard(async () => { const inst = instOf(validId(id)); modSwitch.remove(store.gameRoot(), inst); return { status: modSwitch.status(store.gameRoot(), inst) } }),
     'skinmod:remove': (id) => guard(async () => { const inst = instOf(validId(id)); skinmod.remove(store.gameRoot(), inst); return { status: skinmod.status(store.gameRoot(), inst) } }),
     'share:scan': () => guard(async () => ({ scan: await shared.scan(store.gameRoot()) })),
     'share:run': () => guard(async () => shared.share(store.gameRoot())),
