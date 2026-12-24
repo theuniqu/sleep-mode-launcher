@@ -96,7 +96,7 @@ export type ScanLevel = 'ok' | 'warn' | 'danger'
 export interface ScanRow { file: string; level: ScanLevel; reasons: string[] }
 export interface ShareScan { files: number; duplicates: number; saveable: number; alreadyShared: number }
 export interface ShareResult { linked: number; saved: number; failed: number }
-export interface BoryaStatus { supported: boolean; reason: string | null; installed: boolean; enabled: boolean; file: string | null }
+export interface BundledStatus { supported: boolean; reason: string | null; installed: boolean; enabled: boolean; file: string | null }
 export interface SkinModStatus { supported: boolean; installed: boolean; enabled: boolean; file: string | null }
 export interface ModDep { projectId: string; title: string; installed: boolean }
 export interface DropResult { mods: string[]; imported: string[]; skipped: string[] }
@@ -194,9 +194,12 @@ export interface IpcChannels {
   'skinmod:status': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
   'skinmod:install': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
   'skinmod:remove': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
-  'borya:status': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
-  'borya:install': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
-  'borya:remove': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
+  'borya:status': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'borya:install': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'borya:remove': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'modswitch:status': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'modswitch:install': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'modswitch:remove': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
   'share:scan': { args: []; result: Result<{ scan: ShareScan }> }
   'share:run': { args: []; result: Result<ShareResult> }
   'clean:scan': { args: []; result: Result<{ scan: CleanScan }> }

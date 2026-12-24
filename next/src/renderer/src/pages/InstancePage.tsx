@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { BoryaStatus, GfxProfile, Instance, Loader, LoaderVersionEntry, ModDep, ModRow, PlayState, ResEntry, ScanRow, SkinModStatus } from '@shared/ipc'
+import type { GfxProfile, Instance, Loader, LoaderVersionEntry, ModDep, ModRow, PlayState, ResEntry, ScanRow, SkinModStatus } from '@shared/ipc'
 import { call } from '../api'
 import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
@@ -7,6 +7,7 @@ import { InstanceTools } from '../components/InstanceTools'
 import { Shots } from './Shots'
 import { Range } from '../components/Range'
 import { ICON_NAMES, LOADER_NAMES, ago, iconFor, iconUrl, playtime } from '../instanceArt'
+import { BundledModCard } from '../components/BundledModCard'
 
 type Tab = 'overview' | 'mods' | 'worlds' | 'resources' | 'settings' | 'shots'
 const TABS: { id: Tab; title: string }[] = [{ id: 'overview', title: 'Обзор' }, { id: 'mods', title: 'Моды' }, { id: 'worlds', title: 'Миры' }, { id: 'resources', title: 'Ресурсы' }, { id: 'settings', title: 'Настройки' }, { id: 'shots', title: 'Скриншоты' }]
@@ -85,16 +86,6 @@ function Mods({ inst, onCatalog }: { inst: Instance; onCatalog: () => void }) {
   const [deps, setDeps] = useState<Record<string, ModDep[]> | null>(null)
   const [skin, setSkin] = useState<SkinModStatus | null>(null)
   const [skinBusy, setSkinBusy] = useState(false)
-  const [borya, setBorya] = useState<BoryaStatus | null>(null)
-  const [boryaBusy, setBoryaBusy] = useState(false)
-  useEffect(() => { void call('borya:status', inst.id).then(r => { if (r.ok) setBorya(r.status) }) }, [inst.id, mods?.length])
-  const toggleBorya = async () => {
-    if (!borya) return
-    setBoryaBusy(true); setError('')
-    const r = await call(borya.installed ? 'borya:remove' : 'borya:install', inst.id)
-    setBoryaBusy(false)
-    if (r.ok) { setBorya(r.status); void load() } else setError(r.error)
-  }
   useEffect(() => { void call('skinmod:status', inst.id).then(r => { if (r.ok) setSkin(r.status) }) }, [inst.id, mods?.length])
   const toggleSkin = async () => {
     if (!skin) return
@@ -128,15 +119,8 @@ function Mods({ inst, onCatalog }: { inst: Instance; onCatalog: () => void }) {
           <button className={`btn ${skin.installed ? '' : 'primary'}`} disabled={skinBusy} onClick={() => void toggleSkin()}>{skinBusy ? 'Подождите…' : skin.installed ? 'Удалить' : 'Установить'}</button>
         </div>
       )}
-      {borya && (
-        <div className="panel glass" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b>Боря — друг в игре</b>{borya.installed && <span className="scan-badge ok">установлен</span>}</div>
-            <span className="hint" style={{ display: 'block', marginTop: 4 }}>{borya.supported ? 'Чёрный кот-компаньон: живёт рядом, помогает в шахте, на ферме и в бою, учится у вас. Нужен Fabric API, он поставится сам.' : `Для этой сборки недоступен. ${borya.reason}`}</span>
-          </div>
-          <button className={`btn ${borya.installed ? '' : 'primary'}`} disabled={boryaBusy || (!borya.supported && !borya.installed)} onClick={() => void toggleBorya()}>{boryaBusy ? 'Подождите…' : borya.installed ? 'Удалить' : 'Добавить в сборку'}</button>
-        </div>
-      )}
+      <BundledModCard key={'b' + inst.id} kind="borya" instId={inst.id} modCount={mods?.length} onChanged={() => void load()} />
+      <BundledModCard key={'s' + inst.id} kind="modswitch" instId={inst.id} modCount={mods?.length} onChanged={() => void load()} />
       {scan && <div className="panel glass" style={{ padding: 14 }}><b>{bad.length ? `Подозрительных модов: ${bad.length} из ${Object.keys(scan).length}` : `Проверено модов: ${Object.keys(scan).length}. Ничего подозрительного не найдено`}</b><span className="hint" style={{ display: 'block', marginTop: 4 }}>Это эвристика, а не антивирус: она ищет кражу токенов и паролей, майнеры и скрытую загрузку программ. Метка «проверьте» не значит, что мод вредный.</span></div>}
       {error && <div className="muted" style={{ color: '#ff8a82' }}>{error}</div>}
       <div className="panel glass">
