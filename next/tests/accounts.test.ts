@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchSkinByNick, parseSkinPng } from '../src/main/engine/skins'
+import { downloadSkin, fetchSkinByNick, fetchSkinByUuid, licenseSkinId, parseSkinPng, upsertLicenseSkin } from '../src/main/engine/skins'
 import * as ms from '../src/main/engine/msauth'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -54,6 +54,23 @@ describe('fetchSkinByNick', () => {
   })
 })
 
+describe('скин с лицензии', () => {
+  const U = 'b50ad385829d3141a2167e7d7539ba7f'
+  it('качает только с сервера текстур Mojang, по https и только настоящий скин', async () => {
+    const f = vi.fn(async (_url: string) => new Response(Buffer.from(png(64, 64).split(',')[1]!, 'base64'))); vi.stubGlobal('fetch', f)
+    expect(await downloadSkin('http://textures.minecraft.net/texture/a')).toBe(png(64, 64))
+    expect(f.mock.calls[0]![0]).toBe('https://textures.minecraft.net/texture/a')
+    for (const bad of ['https://evil.example/a', 'https://textures.minecraft.net.evil.example/a', 'file:///c:/x']) await expect(downloadSkin(bad)).rejects.toThrow('адрес')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>'.repeat(10)))); await expect(downloadSkin('https://textures.minecraft.net/a')).rejects.toThrow('PNG')
+    await expect(fetchSkinByUuid('../x')).rejects.toThrow('UUID')
+  })
+  it('на аккаунт одна запись: новый скин заменяет старый, чужие не трогаются', () => {
+    const own = { id: 'мой', name: 'мой', data: 'd', slim: false }
+    const a = upsertLicenseSkin([own], U, 'Notch', { data: '1', slim: false }); const b = upsertLicenseSkin(a, U, 'Notch', { data: '2', slim: true })
+    expect(b).toEqual([own, { id: licenseSkinId(U), name: 'Notch', data: '2', slim: true }])
+  })
+})
+
 describe('Microsoft: вход', () => {
   it('friendly переводит коды Azure на понятный язык', () => {
     expect(ms.friendly('AADSTS700016: Application not found')).toContain('Client ID')
@@ -73,11 +90,11 @@ describe('Microsoft: вход', () => {
       if (url.includes('user.auth.xboxlive.com')) return json({ Token: 'xbl', DisplayClaims: { xui: [{ uhs: 'uhs1' }] } })
       if (url.includes('xsts.auth.xboxlive.com')) return json({ Token: 'xsts' })
       if (url.includes('login_with_xbox')) { expect(JSON.parse(String(init?.body))).toEqual({ identityToken: 'XBL3.0 x=uhs1;xsts' }); return json({ access_token: 'mc-token', expires_in: 86400 }) }
-      if (url.includes('minecraft/profile')) return json({ id: 'uuid1', name: 'Steve', skins: [{ state: 'INACTIVE', url: 'old' }, { state: 'ACTIVE', url: 'https://textures.minecraft.net/x' }] })
+      if (url.includes('minecraft/profile')) return json({ id: 'uuid1', name: 'Steve', skins: [{ state: 'INACTIVE', url: 'old' }, { state: 'ACTIVE', url: 'https://textures.minecraft.net/x', variant: 'SLIM' }] })
       throw new Error(url)
     }))
     const p = await ms.minecraftLogin('ms-access')
-    expect(p).toMatchObject({ accessToken: 'mc-token', uuid: 'uuid1', name: 'Steve', skin: 'https://textures.minecraft.net/x' })
+    expect(p).toMatchObject({ accessToken: 'mc-token', uuid: 'uuid1', name: 'Steve', skin: 'https://textures.minecraft.net/x', slim: true })
     expect(p.expiresAt).toBeGreaterThan(Date.now())
     expect(calls).toEqual(['user.auth.xboxlive.com', 'xsts.auth.xboxlive.com', 'api.minecraftservices.com', 'api.minecraftservices.com'])
   })
@@ -91,5 +108,12 @@ describe('Microsoft: вход', () => {
       return new Response('{}', { status: 404 })
     }))
     await expect(ms.minecraftLogin('x')).rejects.toThrow('нет Minecraft Java Edition')
+  })
+})
+
+describe('старые скины 64×32', () => {
+  it('слой шапки скрывается, только если в нём нет прозрачных пикселей', async () => {
+    const { isOpaque } = await import('../src/renderer/src/skin/model')
+    expect(isOpaque([0, 0, 0, 255, 9, 9, 9, 200])).toBe(true); expect(isOpaque([0, 0, 0, 255, 0, 0, 0, 0])).toBe(false)
   })
 })

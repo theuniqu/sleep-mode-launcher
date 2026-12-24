@@ -15,6 +15,11 @@ export function useActiveSkin(): { skin: Skin | null; skins: Skin[]; accounts: A
     setSkins(s); setAccounts(a)
   }, [])
   useEffect(() => { void reload() }, [reload, settings.skinId])
+  // вход через Microsoft или новый скин на лицензии: обновляем сразу, без перезахода на страницу
+  useEffect(() => {
+    const offs = [window.api.on('auth:done', r => { if (r.ok) void reload() }), window.api.on('acc:changed', () => void reload())]
+    return () => offs.forEach(off => off())
+  }, [reload])
   const active = accounts.list.find(a => a.id === accounts.active)
   const id = active?.skinId ?? settings.skinId
   const skin = id && id !== STEVE_ID ? skins.find(s => s.id === id) ?? null : null

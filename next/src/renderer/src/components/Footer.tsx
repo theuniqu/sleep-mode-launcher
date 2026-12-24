@@ -7,7 +7,7 @@ export function Footer({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   useEffect(() => { void call('app:info').then(i => setVersion(i.version)) }, [])
   return (
     <footer className="footer">
-      <span>© Sleep Mode Launcher {version} · не связан с Mojang Studios и Microsoft</span>
+      <span>© Sleep Mode Launcher {version} · неофициальный лаунчер, не связан с Mojang Studios и Microsoft</span>
       <span className="links">
         <button onClick={() => onNavigate('news')}>Что нового</button>
         <button onClick={() => onNavigate('settings')}>Диагностика</button>

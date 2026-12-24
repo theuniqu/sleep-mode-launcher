@@ -1,0 +1,28 @@
+plugins {
+    id 'fabric-loom' version '1.11-SNAPSHOT'
+}
+version = project.mod_version
+group = 'net.sleepmode.sw'
+base { archivesName = 'sleepswitch' }
+repositories { mavenCentral() }
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.release = 21
+}
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+// Проверочный мод: по одному перехвату каждого вида, в готовый jar не попадает. Запуск проверки: python playtest.py
+sourceSets { testmod { compileClasspath += main.compileClasspath + main.output; runtimeClasspath += main.runtimeClasspath + main.output } }
+def testmodJar = tasks.register('testmodJar', Jar) { from sourceSets.testmod.output; archiveClassifier = 'testmod-dev'; destinationDirectory = layout.buildDirectory.dir('devlibs') }
+tasks.register('remapTestmodJar', net.fabricmc.loom.task.RemapJarTask) { inputFile = testmodJar.flatMap { it.archiveFile }; archiveClassifier = 'testmod'; classpath.from sourceSets.testmod.compileClasspath }

@@ -26,6 +26,12 @@ describe('вход Microsoft через браузер', () => {
     const ok = await fetch(`${l.redirect}/?code=abc123&state=ST`); expect(ok.status).toBe(200); expect(await ok.text()).toContain('Вход выполнен')
     expect(await l.wait).toBe('abc123')
   })
+  it('приёмник открыт только этому компьютеру', async () => {
+    const os = await import('node:os'); const l = await listenForCode('ST'); open.push(l); const port = new URL(l.redirect).port
+    const lan = Object.values(os.networkInterfaces()).flat().filter(i => i && !i.internal && i.family === 'IPv4').map(i => i!.address)
+    for (const ip of lan) await expect(fetch(`http://${ip}:${port}/`, { signal: AbortSignal.timeout(1500) })).rejects.toThrow()
+    expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(400)
+  })
   it('ошибка от Microsoft превращается в понятное сообщение; отмена и таймаут завершают ожидание', async () => {
     const l = await listenForCode('S'); open.push(l)
     void fetch(`${l.redirect}/?error=access_denied&error_description=AADSTS700016%3A+not+found&state=S`)

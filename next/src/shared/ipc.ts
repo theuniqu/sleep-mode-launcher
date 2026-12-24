@@ -74,7 +74,7 @@ export interface Skin { id: string; name: string; data: string; slim: boolean }
 export type AuthDone = ({ ok: true } & AccountList) | { ok: false; error: string }
 export interface AccountList { active: string | null; list: Account[] }
 
-export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number }
+export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number; /** В лаунчер встроен Client ID: вход через Microsoft в одну кнопку */ msBuiltin: boolean }
 
 export interface Progress { percent: number; stage: string; speed: number; files: number; filesDone: number; bytesLeft: number }
 export interface PlayRequest { instanceId: string | null; versionId: string; loader: Loader; loaderVersion?: string; repair?: boolean }
@@ -96,7 +96,7 @@ export type ScanLevel = 'ok' | 'warn' | 'danger'
 export interface ScanRow { file: string; level: ScanLevel; reasons: string[] }
 export interface ShareScan { files: number; duplicates: number; saveable: number; alreadyShared: number }
 export interface ShareResult { linked: number; saved: number; failed: number }
-export interface BoryaStatus { supported: boolean; reason: string | null; installed: boolean; enabled: boolean; file: string | null }
+export interface BundledStatus { supported: boolean; reason: string | null; installed: boolean; enabled: boolean; file: string | null }
 export interface SkinModStatus { supported: boolean; installed: boolean; enabled: boolean; file: string | null }
 export interface ModDep { projectId: string; title: string; installed: boolean }
 export interface DropResult { mods: string[]; imported: string[]; skipped: string[] }
@@ -194,9 +194,12 @@ export interface IpcChannels {
   'skinmod:status': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
   'skinmod:install': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
   'skinmod:remove': { args: [instId: string]; result: Result<{ status: SkinModStatus }> }
-  'borya:status': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
-  'borya:install': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
-  'borya:remove': { args: [instId: string]; result: Result<{ status: BoryaStatus }> }
+  'borya:status': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'borya:install': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'borya:remove': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'modswitch:status': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'modswitch:install': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
+  'modswitch:remove': { args: [instId: string]; result: Result<{ status: BundledStatus }> }
   'share:scan': { args: []; result: Result<{ scan: ShareScan }> }
   'share:run': { args: []; result: Result<ShareResult> }
   'clean:scan': { args: []; result: Result<{ scan: CleanScan }> }
@@ -223,6 +226,7 @@ export interface IpcChannels {
 /** События «главный процесс → интерфейс». */
 export interface IpcEvents {
   'auth:done': AuthDone
+  'acc:changed': AccountList
   'packs:progress': Progress
   'worlds:backup': { instanceId: string; made: string[] }
   'mods:progress': Progress

@@ -81,16 +81,16 @@ export class GameSession {
         this.send('app:notice', { text: `Компьютер слабый, поэтому для «${inst.name}» включены лёгкие настройки графики. Вернуть можно в настройках сборки.` })
       }
       const acc = store.accounts.read().find(a => a.id === s.activeAccount) ?? null
-      const auth = await accountsSvc.resolveAuth(acc)
+      const auth = await accountsSvc.authForLaunch(acc)
       if (inst) {
         const skinId = acc?.skinId ?? s.skinId
         const skin = skinId ? store.skins.read().find(k => k.id === skinId) ?? null : null
-        try { skinmod.prepareLocalSkin(store.gameRoot(), inst.id, auth?.name ?? acc?.name ?? s.username, skin) } catch { /* без своего скина игра всё равно запустится */ }
+        try { skinmod.prepareLocalSkin(store.gameRoot(), inst.id, auth?.name ?? acc!.name, skin) } catch { /* без своего скина игра всё равно запустится */ }
       }
       const modCount = 0
       const result = await game.play(store.gameRoot(), {
         versionId: req.versionId, loader: req.loader, loaderVersion: req.loaderVersion ?? inst?.loaderVersion, instanceId: req.instanceId ?? undefined,
-        username: auth?.name ?? acc?.name ?? s.username, auth, modCount, repair: req.repair,
+        username: auth?.name ?? acc!.name, auth, modCount, repair: req.repair,
         ramMb: inst?.ramMb ?? (s.autoRam ? undefined : s.ramMb), javaPath: inst?.javaPath || s.javaPath || null,
         extraJvm: (inst?.jvmArgs || s.jvmArgs || '').split(/\s+/).filter(Boolean)
       }, {

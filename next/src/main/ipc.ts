@@ -14,7 +14,7 @@ import { GameSession, gameStatus, listJava, loaderVersions } from './session'
 import * as mods from './engine/mods'
 import * as modscan from './engine/modscan'
 import * as skinmod from './engine/skinmod'
-import * as borya from './engine/borya'
+import { borya, modSwitch } from './engine/bundledmod'
 import * as aifix from './engine/aifix'
 import * as crashEng from './engine/crash'
 import { maskProxy, parseProxy } from './engine/aiproxy'
@@ -28,12 +28,14 @@ import * as diag from './engine/diag'
 import * as clean from './engine/clean'
 import { UpdateService } from './update'
 import * as ms from './engine/msauth'
+import { BUILTIN_MS_CLIENT_ID } from './msclient'
 import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 import { startUninstall } from './uninstall'
 import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
 import sleepAdventures from './bundled/sleep-adventures.mrpack?asset'
 import boryaJar from './bundled/borya.jar?asset'
+import switchJar from './bundled/sleepswitch.jar?asset'
 
 type Handlers = { [K in ChannelName]: (...args: IpcChannels[K]['args']) => IpcChannels[K]['result'] | Promise<IpcChannels[K]['result']> }
 
@@ -67,6 +69,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
   }
   const session = new GameSession(send, l => presence.line(l), () => { const w = getWindow(); return Boolean(w && !w.isDestroyed() && w.isVisible() && !w.isMinimized()) })
   setTimeout(() => presence.apply(), 1500)
+  setTimeout(() => { void accountsSvc.syncLicenseSkin().then(changed => { if (changed) send('acc:changed', accountsSvc.publicList()) }) }, 2500)
   const guard = async <T extends object>(fn: () => Promise<T>): Promise<{ ok: true } & T | { ok: false; error: string }> => {
     try { return { ok: true as const, ...(await fn()) } } catch (e) { return { ok: false as const, error: (e as Error).message } }
   }
@@ -145,7 +148,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'skins:model': (id, slim) => store.skins.write(skinList().map(s => (s.id === id ? { ...s, slim } : s))),
     'skins:fetch': (nick) => guard(() => fetchSkinByNick(nick)),
     'acc:setSkin': (accountId, skinId) => accountsSvc.setSkin(accountId, skinId),
-    'acc:msLogin': () => guard(() => accountsSvc.startLogin(url => void shell.openExternal(url), r => send('auth:done', r))),
+    'acc:msLogin': () => guard(() => accountsSvc.startLogin(url => void shell.openExternal(url), r => {
+      send('auth:done', r)
+      const w = getWindow() // после входа возвращаем игрока из браузера в лаунчер
+      if (r.ok && w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus() }
+    })),
     'acc:msCancel': () => accountsSvc.cancelLogin(),
     'acc:checkClient': async (clientId) => {
       const id = clientId.trim()
@@ -200,6 +207,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'borya:status': (id) => guard(async () => ({ status: borya.status(store.gameRoot(), instOf(validId(id))) })),
     'borya:install': (id) => guard(async () => { const inst = instOf(validId(id)); await borya.install(store.gameRoot(), inst, boryaJar); return { status: borya.status(store.gameRoot(), inst) } }),
     'borya:remove': (id) => guard(async () => { const inst = instOf(validId(id)); borya.remove(store.gameRoot(), inst); return { status: borya.status(store.gameRoot(), inst) } }),
+    'modswitch:status': (id) => guard(async () => ({ status: modSwitch.status(store.gameRoot(), instOf(validId(id))) })),
+    'modswitch:install': (id) => guard(async () => { const inst = instOf(validId(id)); await modSwitch.install(store.gameRoot(), inst, switchJar); return { status: modSwitch.status(store.gameRoot(), inst) } }),
+    'modswitch:remove': (id) => guard(async () => { const inst = instOf(validId(id)); modSwitch.remove(store.gameRoot(), inst); return { status: modSwitch.status(store.gameRoot(), inst) } }),
     'skinmod:remove': (id) => guard(async () => { const inst = instOf(validId(id)); skinmod.remove(store.gameRoot(), inst); return { status: skinmod.status(store.gameRoot(), inst) } }),
     'share:scan': () => guard(async () => ({ scan: await shared.scan(store.gameRoot()) })),
     'share:run': () => guard(async () => shared.share(store.gameRoot())),
@@ -247,7 +257,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       setTimeout(() => app.exit(0), 300)
       return { started: true }
     },
-    'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem() }),
+    'app:info': () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData'), gameRoot: store.gameRoot(), memTotal: os.totalmem(), msBuiltin: Boolean(BUILTIN_MS_CLIENT_ID) }),
     'versions:list': async (force) => {
       try { return { ok: true, ...(await versions.list(store.gameRoot(), { force })) } } catch (e) { return { ok: false, error: (e as Error).message } }
     },

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "sleepswitch",
+  "version": "${version}",
+  "name": "Sleep Mode: выключатели модов",
+  "description": "Кнопка «Моды» в настройках игры: выключает и включает моды без перезахода.",
+  "authors": ["Sleep Mode"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["net.sleepmode.sw.SwitchClient"] },
+  "mixins": ["sleepswitch.mixins.json"],
+  "depends": { "fabricloader": ">=0.15.11", "minecraft": "~1.21.1", "java": ">=21", "fabric-api": "*" }
+}

@@ -1,0 +1,1 @@
+{ "required": true, "package": "net.sleepmode.swtest.mixin", "compatibilityLevel": "JAVA_21", "client": ["VictimMixin"], "injectors": { "defaultRequire": 1 } }

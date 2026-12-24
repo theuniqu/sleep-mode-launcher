@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "swtest", "version": "1", "name": "Проверочный мод", "environment": "client",
+  "entrypoints": { "client": ["net.sleepmode.swtest.SwTest"] }, "mixins": ["swtest.mixins.json"] }
