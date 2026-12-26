@@ -5,6 +5,7 @@ import { useSettings } from '../useSettings'
 import { usePlay } from '../play'
 import type { PageId } from '../components/Sidebar'
 import { iconUrl, LOADER_NAMES, playtime } from '../instanceArt'
+import { SleepFxProject } from './SleepFxProject'
 
 /** Авторские проекты: сборки, которые автор лаунчера собрал сам. Сборка находится по имени среди установленных. */
 const PROJECTS = [{
@@ -48,10 +49,11 @@ export function AuthorProjects({ onNavigate }: { onNavigate: (p: PageId) => void
   const [list, setList] = useState<Instance[]>([])
   const { reloadInstances } = usePlay()
   const [busy, setBusy] = useState<string | null>(null)
+  const [activeProject, setActiveProject] = useState('')
   const [error, setError] = useState('')
   useEffect(() => { void call('inst:list').then(setList) }, [])
   const install = async (name: string) => {
-    setError(''); setBusy('Подготовка…')
+    setActiveProject(name); setError(''); setBusy('Подготовка…')
     const off = window.api.on('packs:progress', p => setBusy(`${p.stage} · ${p.percent}%`))
     const r = await call('packs:author', name)
     off(); setBusy(null)
@@ -66,6 +68,8 @@ export function AuthorProjects({ onNavigate }: { onNavigate: (p: PageId) => void
       <div className="page-head">
         <div><h2 className="title">Авторские проекты</h2><div className="muted" style={{ marginTop: 4 }}>Сборки, которые я собрал сам</div></div>
       </div>
+      <SleepFxProject instance={list.find(i => i.name === 'SleepFX')} install={() => void install('SleepFX')}
+        busy={busy} active={activeProject === 'SleepFX'} error={error} />
       {PROJECTS.map(p => {
         const inst = list.find(i => i.name === p.name) ?? null
         const sel = !!inst && settings.selectedInstance === inst.id
@@ -84,10 +88,10 @@ export function AuthorProjects({ onNavigate }: { onNavigate: (p: PageId) => void
                     <button className="btn primary" disabled={sel} onClick={() => void save({ selectedInstance: inst.id, selectedVersion: inst.mc, selectedLoader: inst.loader })}>{sel ? 'Выбрана' : 'Выбрать сборку'}</button>
                     <button className="btn" onClick={() => onNavigate('library')}>Открыть в «Сборках»</button>
                   </>
-                  : <button className="btn primary" disabled={!!busy} onClick={() => void install(p.name)}>{busy ?? 'Скачать и установить'}</button>}
+                  : <button className="btn primary" disabled={!!busy} onClick={() => void install(p.name)}>{busy && activeProject === p.name ? busy : 'Скачать и установить'}</button>}
               </div>
             </div>
-            {error && <div className="author-err">{error}</div>}
+            {error && activeProject === p.name && <div className="author-err">{error}</div>}
             <div className="author-body">
               <div className="author-about">
                 <h4>Что это</h4>

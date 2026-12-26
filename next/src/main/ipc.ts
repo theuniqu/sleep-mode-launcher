@@ -31,6 +31,7 @@ import * as ms from './engine/msauth'
 import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 import { startUninstall } from './uninstall'
+import sleepFx from './bundled/sleepfx.mrpack?asset'
 import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
 import sleepAdventures from './bundled/sleep-adventures.mrpack?asset'
 import boryaJar from './bundled/borya.jar?asset'
@@ -164,7 +165,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     }),
     // Авторские сборки лежат внутри лаунчера: ставятся одной кнопкой на странице «Авторские проекты»
     'packs:author': (name) => guard(async () => {
-      const AUTHOR: Record<string, { file: string; icon: string }> = { 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
+      const AUTHOR: Record<string, { file: string; icon: string }> = { SleepFX: { file: sleepFx, icon: 'bolt' }, 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
       const author = AUTHOR[name]
       if (!author) throw new Error('Неизвестная авторская сборка')
       if (store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
