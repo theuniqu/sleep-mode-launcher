@@ -169,7 +169,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       const author = AUTHOR[name]
       if (!author) throw new Error('Неизвестная авторская сборка')
       if (!updateId && store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
-      const tmp = path.join(app.getPath('temp'), `sml-author-${Date.now()}.mrpack`)
+      const tmp = path.join(app.getPath('temp'), `sml-author-${crypto.randomUUID()}.mrpack`)
       fs.copyFileSync(author.file, tmp)
       try {
         if (updateId) {
