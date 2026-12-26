@@ -108,13 +108,31 @@ mod tests {
 
     /// Живая проверка: скачивает игру, запускает её в официальном демо-режиме, ждёт окно и закрывает.
     /// SML_LIVE_ROOT=<папка> SML_LIVE="1.21.1 fabric;1.8.9 vanilla" cargo test live -- --ignored --nocapture
+    /// После загрузчика через пробел: borya, switch, skin, pack:Sleep_Atmosphere или путь к своему .jar.
+    /// SML_LIVE_WAIT — что ещё должно появиться в журнале игры. Полный журнал: <папка>/live-<сборка>.log
     #[test]
     #[ignore = "качает игру и открывает её окно"]
     fn live_launch() {
         let root = PathBuf::from(std::env::var("SML_LIVE_ROOT").expect("SML_LIVE_ROOT"));
         for spec in std::env::var("SML_LIVE").unwrap_or("1.21.1 fabric".into()).split(';') {
-            let (mc, loader) = spec.trim().split_once(' ').expect("версия загрузчик");
-            let p = Play { version: mc.into(), loader: loader.into(), instance: Some(format!("live-{}-{loader}", mc.replace('.', "_"))), username: "Player".into(), ram_mb: Some(2048), demo: true, ..Default::default() };
+            let mut words = spec.split_whitespace();
+            let (mc, loader) = (words.next().expect("версия"), words.next().expect("загрузчик"));
+            let extra: Vec<&str> = words.collect();
+            let tag: String = extra.iter().map(|x| Path::new(x).file_stem().unwrap().to_string_lossy().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()).collect();
+            let id = format!("live-{}-{loader}{tag}", mc.replace('.', "_"));
+            let heavy = extra.iter().any(|x| x.starts_with("pack:"));
+            let p = Play { version: mc.into(), loader: loader.into(), instance: Some(id.clone()), username: "Player".into(), ram_mb: Some(if heavy { 3072 } else { 2048 }), demo: true, ..Default::default() };
+            let inst = json!({ "id": id, "mc": mc, "loader": loader });
+            for x in &extra {
+                let dir = dir_of(&root, Some(&id));
+                match *x {
+                    "borya" => crate::addons::BORYA.install(&root, &inst).unwrap(),
+                    "switch" => crate::addons::MOD_SWITCH.install(&root, &inst).unwrap(),
+                    "skin" => crate::addons::skin::install(&root, &inst).unwrap(),
+                    x if x.starts_with("pack:") => { crate::packs::apply(crate::packs::bundled(crate::addons::author_pack(&x[5..].replace('_', " ")).unwrap().0).unwrap(), &dir, Box::new(|_| {}), &Cancel::default()).unwrap(); }
+                    jar => { std::fs::create_dir_all(dir.join("mods")).unwrap(); std::fs::copy(jar, dir.join("mods").join(Path::new(jar).file_name().unwrap())).unwrap(); }
+                }
+            }
             let t0 = Instant::now();
             let stage = Mutex::new(String::new());
             let t = Tracker::new(Box::new(|v| { let s = st(&v, "stage").to_string(); let mut l = stage.lock().unwrap(); if *l != s && !s.starts_with("Установка") { eprintln!("  {:>3}% {s}", v["percent"]); *l = s } }));
@@ -127,14 +145,19 @@ mod tests {
             let (mut child, _) = launch::start(&cmd, Arc::new(move |l| l2.lock().unwrap().push(l.into()))).unwrap();
             // звук и атлас текстур загружаются последними, прямо перед главным меню
             let shown = |l: &[String]| l.iter().any(|x| x.contains("Sound engine started") || x.contains("textures-atlas") || x.contains("gui.png-atlas"));
-            while t1.elapsed() < Duration::from_secs(150) && child.try_wait().unwrap().is_none() && !shown(&log.lock().unwrap()) { std::thread::sleep(Duration::from_millis(200)) }
-            let ok = shown(&log.lock().unwrap()) && { std::thread::sleep(Duration::from_secs(6)); child.try_wait().unwrap().is_none() };
+            let (limit, want) = (Duration::from_secs(if heavy { 420 } else { 180 }), std::env::var("SML_LIVE_WAIT").unwrap_or_default());
+            while t1.elapsed() < limit && child.try_wait().unwrap().is_none() && !shown(&log.lock().unwrap()) { std::thread::sleep(Duration::from_millis(200)) }
+            let menu = t1.elapsed();
+            let seen = || want.is_empty() || log.lock().unwrap().iter().any(|l| l.contains(&want));
+            while shown(&log.lock().unwrap()) && t1.elapsed() < limit && child.try_wait().unwrap().is_none() && !seen() { std::thread::sleep(Duration::from_millis(300)) }
+            let ok = shown(&log.lock().unwrap()) && seen() && { std::thread::sleep(Duration::from_secs(6)); child.try_wait().unwrap().is_none() };
             let _ = child.kill();
             let _ = child.wait();
             let lines = log.lock().unwrap();
+            std::fs::write(root.join(format!("{id}.log")), lines.join("\n")).unwrap();
             assert!(ok, "{spec}: игра не дошла до меню\n{}", lines.iter().rev().take(40).rev().cloned().collect::<Vec<_>>().join("\n"));
             assert_eq!(status(&root, mc, loader)["state"], "play");
-            eprintln!("OK {spec}: Java {}, подготовка {:.1} с, до меню {:.1} с", prep.java.major, ready.as_secs_f32(), t1.elapsed().as_secs_f32() - 6.0);
+            eprintln!("OK {spec}: Java {}, подготовка {:.1} с, до меню {:.1} с", prep.java.major, ready.as_secs_f32(), menu.as_secs_f32());
         }
     }
 }
