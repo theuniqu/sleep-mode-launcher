@@ -49,16 +49,17 @@ export function AuthorProjects({ onNavigate }: { onNavigate: (p: PageId) => void
   const [list, setList] = useState<Instance[]>([])
   const { reloadInstances } = usePlay()
   const [busy, setBusy] = useState<string | null>(null)
+  const [updated, setUpdated] = useState(false)
   const [activeProject, setActiveProject] = useState('')
   const [error, setError] = useState('')
   useEffect(() => { void call('inst:list').then(setList) }, [])
-  const install = async (name: string) => {
-    setActiveProject(name); setError(''); setBusy('Подготовка…')
+  const install = async (name: string, updateId?: string) => {
+    setUpdated(false); setActiveProject(name); setError(''); setBusy('Подготовка…')
     const off = window.api.on('packs:progress', p => setBusy(`${p.stage} · ${p.percent}%`))
-    const r = await call('packs:author', name)
+    const r = await call('packs:author', name, updateId)
     off(); setBusy(null)
     if (!r.ok) { setError(r.error); return }
-    setList(await call('inst:list')); reloadInstances()
+    setUpdated(!!updateId); setList(await call('inst:list')); reloadInstances()
     await save({ selectedInstance: r.instance.id, selectedVersion: r.instance.mc, selectedLoader: r.instance.loader })
     if (r.failed.length) setError(`Установлено, но не скачано файлов: ${r.failed.length}. Нажмите «Играть» — недостающее докачается.`)
   }
@@ -68,7 +69,7 @@ export function AuthorProjects({ onNavigate }: { onNavigate: (p: PageId) => void
       <div className="page-head">
         <div><h2 className="title">Авторские проекты</h2><div className="muted" style={{ marginTop: 4 }}>Сборки, которые я собрал сам</div></div>
       </div>
-      <SleepFxProject instance={list.find(i => i.name === 'SleepFX')} install={() => void install('SleepFX')}
+      <SleepFxProject updated={updated} instance={list.find(i => i.name === 'SleepFX')} install={() => void install('SleepFX', list.find(i => i.name === 'SleepFX')?.id)}
         busy={busy} active={activeProject === 'SleepFX'} error={error} />
       {PROJECTS.map(p => {
         const inst = list.find(i => i.name === p.name) ?? null

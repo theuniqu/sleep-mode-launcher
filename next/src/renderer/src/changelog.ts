@@ -8,6 +8,12 @@ export const kindOf = (c: ChangelogEntry): ChangeKind => (c.added.length ? 'adde
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.2.2', date: '2026-12-26',
+    added: ['SleepFX 0.8.3 устанавливает Iris, Sodium, MakeUp Ultra Fast и Complementary Reimagined. Нажмите O или Y и откройте «Шейдеры».', 'Для установленной сборки в «Авторских проектах» появилась кнопка обновления SleepFX.'],
+    improved: ['В режиме «Хэллоуин» появились янтарная луна за облаками, низкий туман и тёплые огоньки.'],
+    fixed: [],
+  },
+  {
     version: '3.2.1', date: '2026-12-26',
     added: ['SleepFX 0.8.2 в «Авторских проектах» для Minecraft 1.21.1 с Fabric. Выберите сборку или установите её вместе с Fabric API.', 'В карточке можно сравнить погоду и сезоны. В игре клавиша Y открывает погоду, O — эффекты.'],
     improved: [],

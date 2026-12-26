@@ -164,14 +164,28 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       return importPack(packs.inspectPack(file), path.basename(file).replace(/\.(mrpack|zip)$/i, ''))
     }),
     // Авторские сборки лежат внутри лаунчера: ставятся одной кнопкой на странице «Авторские проекты»
-    'packs:author': (name) => guard(async () => {
+    'packs:author': (name, updateId) => guard(async () => {
       const AUTHOR: Record<string, { file: string; icon: string }> = { SleepFX: { file: sleepFx, icon: 'bolt' }, 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
       const author = AUTHOR[name]
       if (!author) throw new Error('Неизвестная авторская сборка')
-      if (store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
+      if (!updateId && store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
       const tmp = path.join(app.getPath('temp'), `sml-author-${Date.now()}.mrpack`)
       fs.copyFileSync(author.file, tmp)
-      try { return await importPack(packs.inspectPack(tmp), name, { name, icon: author.icon, favorite: true }) } finally { fs.rmSync(tmp, { force: true }) }
+      try {
+        if (updateId) {
+          const instance = instOf(validId(updateId))
+          if (name !== 'SleepFX' || instance.name !== name || instance.mc !== '1.21.1' || instance.loader !== 'fabric')
+            throw new Error('Для обновления нужна сборка SleepFX на Fabric 1.21.1')
+          const dir = path.join(store.gameRoot(), 'instances', instance.id)
+          const check = () => {
+            if (session.state().busy) throw new Error('Сначала закройте игру')
+            if (instOf(updateId).name !== name) throw new Error('Сборка изменилась')
+          }
+          check()
+          const { updateSleepFx } = await import('./engine/updateSleepFx')
+          return { instance, ...await updateSleepFx(dir, packs.readMrIndex(tmp), check, progress) }
+        }
+        return await importPack(packs.inspectPack(tmp), name, { name, icon: author.icon, favorite: true }) } finally { fs.rmSync(tmp, { force: true }) }
     }),
     'packs:install': (projectId) => guard(async () => importPack({ kind: 'mrpack', pack: packs.readMrIndex(await packs.fetchMrPack(store.gameRoot(), projectId)) }, 'Сборка')),
     'packs:export': (id, opts) => guard(async () => {

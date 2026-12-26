@@ -10,7 +10,7 @@ const fxScenes = [
   ['STORM', 'Гроза', 'Молния на миг освещает низкие тучи и лес под ливнем.'],
   ['SNOW', 'Снег', 'Крупные хлопья кружатся в воздухе, на снегу остаются следы.'],
   ['BLIZZARD', 'Метель', 'Порывы ветра несут снег, за белой пеленой исчезают деревья.'],
-  ['HALLOWEEN', 'Хэллоуин', 'Среди деревьев мерцают огоньки, над горизонтом горит багровое небо.'],
+  ['HALLOWEEN', 'Хэллоуин', 'Янтарная луна за облаками, туман стелется между деревьями.'],
   ['SPRING', 'Весна', 'Светлая зелень и лепестки в утренней дымке.'],
   ['SUMMER', 'Лето', 'Тёплый свет ложится на траву, в воздухе парят пылинки.'],
   ['AUTUMN', 'Осень', 'Золотые и алые листья ложатся на землю и воду.'],
@@ -18,9 +18,9 @@ const fxScenes = [
   ['NIGHT', 'Зимняя ночь', 'Слабое сияние видно только ночью. Его можно отключить в меню «Сезоны».']
 ] as const
 
-type Props = { instance?: Instance; install: () => void; busy: string | null; active: boolean; error: string }
+type Props = { updated: boolean; instance?: Instance; install: () => void; busy: string | null; active: boolean; error: string }
 
-export function SleepFxProject({ instance, install, busy, active, error }: Props) {
+export function SleepFxProject({ updated, instance, install, busy, active, error }: Props) {
   const [index, setIndex] = useState(8)
   const [id, title, caption] = fxScenes[index]!
   const { save } = useSettings()
@@ -38,12 +38,14 @@ export function SleepFxProject({ instance, install, busy, active, error }: Props
         <div className="fx-details">
           <div className="fx-edition">FABRIC &nbsp;·&nbsp; 1.21.1</div>
           <h3>Sleep<span>FX</span></h3>
-          <div className="fx-subtitle">Авторские шейдеры погоды</div>
-          <div className="fx-keys"><kbd>Y</kbd> Погода и сезоны<br /><kbd>O</kbd> Эффекты</div>
+          <div className="fx-subtitle">MakeUp Ultra Fast · Complementary Reimagined</div>
+          <div className="fx-keys"><kbd>Y</kbd> Погода и сезоны<br /><kbd>O</kbd> Эффекты и шейдеры</div>
           <button className="btn primary" disabled={!!busy || game.busy}
             onClick={!instance ? install : current ? click : select}>
             {action}
           </button>
+          {instance && <button className="btn" disabled={!!busy || game.busy} onClick={install}
+            style={{ display: 'block', marginTop: 8 }}>{active && busy || (updated ? 'SleepFX обновлён' : 'Обновить SleepFX')}</button>}
         </div>
       </div>
       <div className="fx-scenes" role="group" aria-label="Предпросмотр погоды">
