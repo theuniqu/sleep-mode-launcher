@@ -94,6 +94,7 @@ fn sanitize(patch: Value) -> Res<Map<String, Value>> {
     p.retain(|k, v| DEFAULTS.get(k).is_some_and(|d| same_kind(k, d, v)));
     let trim = |p: &mut Map<String, Value>, k: &str| -> Option<String> { let s = p.get(k)?.as_str()?.trim().to_string(); p.insert(k.into(), s.clone().into()); Some(s) };
     if p.get("accent").and_then(Value::as_str).is_some_and(|a| !crate::re!(r"^#[0-9a-fA-F]{6}$").is_match(a)) { p.remove("accent"); }
+    if p.get("festive").and_then(Value::as_str).is_some_and(|f| !matches!(f, "auto" | "on" | "off")) { p.remove("festive"); }
     for (k, lo, hi) in [("bgHue", 0.0, 360.0), ("bgSat", 0.0, 45.0), ("backupKeep", 1.0, 30.0), ("ramMb", 512.0, 65536.0)] {
         if let Some(n) = p.get(k).and_then(Value::as_f64) { p.insert(k.into(), (n.clamp(lo, hi).round() as u64).into()); }
     }
@@ -116,10 +117,10 @@ mod tests {
     #[test]
     fn settings_keep_defaults_and_drop_unknown() {
         let s = Store::at(temp("settings"));
-        s.patch_settings(json!({ "ramMb": 6144, "evil": 1, "theme": 5, "accent": "red", "backupKeep": 99 })).unwrap();
+        s.patch_settings(json!({ "ramMb": 6144, "evil": 1, "theme": 5, "accent": "red", "festive": "party", "backupKeep": 99 })).unwrap();
         let all = s.settings();
         assert_eq!((&all["ramMb"], &all["language"], &all["theme"], &all["backupKeep"]), (&json!(6144), &json!("ru"), &json!("dark"), &json!(30)));
-        assert!(all.get("evil").is_none());
+        assert!(all.get("evil").is_none() && all["festive"] == "auto");
         assert!(s.patch_settings(json!({ "gameDir": "abc" })).is_err());
         assert!(s.patch_settings(json!({ "javaPath": "C:\\cmd.exe" })).is_err());
         assert!(s.patch_settings(json!({ "javaPath": " " })).unwrap()["javaPath"].is_null());

@@ -86,10 +86,61 @@ impl Bundled {
 /// Авторские сборки внутри лаунчера: (файл, значок).
 pub fn author_pack(name: &str) -> Res<(&'static [u8], &'static str)> {
     match name {
+        "SleepFX" => Ok((include_bytes!("../../next/src/main/bundled/sleepfx.mrpack"), "bolt")),
         "Sleep Atmosphere" => Ok((include_bytes!("../../next/src/main/bundled/sleep-atmosphere.mrpack"), "forest")),
         "Sleep Adventures" => Ok((include_bytes!("../../next/src/main/bundled/sleep-adventures.mrpack"), "trail")),
         _ => bail!("Неизвестная авторская сборка"),
     }
+}
+
+/* ---------- обновление установленной сборки SleepFX ---------- */
+/// Прежние выпуски мода: заменяется только файл, который игрок не менял.
+const OLD_SLEEPFX: [(&str, &str); 2] = [
+    ("sleepfx-0.8.2.jar", "cbafa5b416e2608d2a12702534c304d2a931d075a12ecb921566e622d86150fb"),
+    ("sleepfx-0.8.3.jar", "e4b8356512f980af0afa17e4e29fd8ba8443b621f2986bc414139c0591c50629"),
+];
+
+/// Новые файлы сначала собираются в соседней папке; сборка меняется, только когда всё скачано и проверено.
+pub fn update_sleepfx(dir: &Path, check: &dyn Fn() -> Res<()>, emit: crate::progress::Emit) -> Res<Value> {
+    let stage = dir.with_file_name(format!(".sleepfx-{}", util::short_id()));
+    let r = (|| {
+        let r = crate::packs::apply(crate::packs::bundled(author_pack("SleepFX")?.0)?, &stage, emit, &Cancel::default())?;
+        check()?;
+        merge_update(dir, &stage, &OLD_SLEEPFX)?;
+        Ok(r)
+    })();
+    let _ = fs::remove_dir_all(&stage);
+    r
+}
+
+/// Чужие и изменённые вручную файлы не трогает: при первом расхождении останавливается и убирает уже добавленное.
+fn merge_update(dir: &Path, stage: &Path, old: &[(&str, &str)]) -> Res<()> {
+    let mods = dir.join("mods");
+    let names = util::ls(&mods);
+    let prev = names.iter().find_map(|n| old.iter().find(|o| o.0 == n));
+    if let Some((n, sum)) = prev { if !crate::net::Sum::Sha256((*sum).into()).matches(&mods.join(n)) { bail!("Файл изменён вручную: {n}") } }
+    let mut copies = vec![];
+    for sub in ["mods", "shaderpacks", "config"] {
+        let (from, to) = (stage.join(sub), dir.join(sub));
+        fs::create_dir_all(&to)?;
+        if fs::symlink_metadata(&to)?.is_symlink() { bail!("Папка является ссылкой: {sub}") }
+        for file in util::ls(&from) {
+            if sub == "mods" {
+                let prefix = if file.starts_with("fabric-api-") { "fabric-api-".into() } else { format!("{}-", file.split('-').next().unwrap_or("")).to_lowercase() };
+                if let Some(n) = names.iter().find(|n| mods::is_jar(n) && n.to_lowercase().starts_with(&prefix) && **n != file && prev.is_none_or(|p| p.0 != n.as_str())) { bail!("Обнаружена другая версия мода: {n}") }
+            }
+            let (src, dest) = (from.join(&file), to.join(&file));
+            if !dest.exists() { copies.push((src, dest)) }
+            else if sub != "config" && fs::read(&src)? != fs::read(&dest)? { bail!("Файл изменён вручную: {file}") }
+        }
+    }
+    let r = (|| -> Res<()> {
+        for (src, dest) in &copies { fs::copy(src, dest)?; }
+        if let Some((n, _)) = prev { fs::rename(mods.join(n), dir.join(format!("{n}.{}.bak", util::now_ms())))? }
+        Ok(())
+    })();
+    if r.is_err() { for (_, dest) in &copies { let _ = fs::remove_file(dest); } }
+    r
 }
 
 #[cfg(test)]
@@ -113,8 +164,30 @@ mod tests {
     }
     #[test]
     fn author_packs_open() {
-        for n in ["Sleep Atmosphere", "Sleep Adventures"] { assert_eq!(crate::packs::bundled(author_pack(n).unwrap().0).unwrap().loader, "fabric") }
+        for n in ["SleepFX", "Sleep Atmosphere", "Sleep Adventures"] { assert_eq!(crate::packs::bundled(author_pack(n).unwrap().0).unwrap().loader, "fabric") }
         assert!(author_pack("x").is_err());
+    }
+    #[test]
+    fn sleepfx_update_keeps_player_files() {
+        let r = util::temp("sleepfx");
+        let (dir, stage) = (r.join("a"), r.join("stage"));
+        let put = |p: std::path::PathBuf, s: &str| { fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(p, s).unwrap() };
+        for (f, s) in [("mods/sleepfx-0.8.4.jar", "new"), ("mods/iris-2.jar", "iris"), ("shaderpacks/a.zip", "sh"), ("config/x.json", "from pack")] { put(stage.join(f), s) }
+        put(dir.join("mods/sleepfx-0.8.3.jar"), "old");
+        put(dir.join("config/x.json"), "mine");
+        let sum = |s: &str| { use sha2::Digest; util::hex(&sha2::Sha256::digest(s)) };
+        let (good, bad) = (sum("old"), sum("other"));
+        assert!(merge_update(&dir, &stage, &[("sleepfx-0.8.3.jar", &bad)]).is_err()); // старый файл меняли
+        put(dir.join("mods/iris-1.jar"), "x");
+        assert!(merge_update(&dir, &stage, &[("sleepfx-0.8.3.jar", &good)]).unwrap_err().to_string().contains("iris-1.jar"));
+        assert!(!dir.join("mods/sleepfx-0.8.4.jar").exists());
+        fs::remove_file(dir.join("mods/iris-1.jar")).unwrap();
+        merge_update(&dir, &stage, &[("sleepfx-0.8.3.jar", &good)]).unwrap();
+        assert_eq!(util::ls(&dir.join("mods")).len(), 2);
+        assert_eq!(fs::read_to_string(dir.join("config/x.json")).unwrap(), "mine");
+        assert!(util::ls(&dir).iter().any(|n| n.starts_with("sleepfx-0.8.3.jar.") && n.ends_with(".bak")));
+        merge_update(&dir, &stage, &[("sleepfx-0.8.3.jar", &good)]).unwrap(); // повтор ничего не ломает
+        fs::remove_dir_all(r).unwrap();
     }
     #[test]
     fn local_skin() {

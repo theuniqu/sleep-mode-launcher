@@ -143,6 +143,18 @@ fn route(core: &Arc<Core>, channel: &str, args: &[Value]) -> Res<Value> {
         "packs:import" => { let Some(f) = core.ui.pick_pack() else { bail!("Отменено") }; import(core, packs::open(&f)?, &stem(&f), Value::Null)? }
         "packs:author" => {
             let (bytes, icon) = addons::author_pack(text(0))?;
+            if !text(1).is_empty() {
+                let i = store.instance(valid_id(text(1))?)?;
+                let check = || -> Res<()> {
+                    if core.session.state()["busy"] == true { bail!("Сначала закройте игру") }
+                    if text(0) != "SleepFX" || store.instance(text(1))?["name"] != "SleepFX" || i["mc"] != "1.21.1" || i["loader"] != "fabric" { bail!("Для обновления нужна сборка SleepFX на Fabric 1.21.1") }
+                    Ok(())
+                };
+                check()?;
+                let mut r = addons::update_sleepfx(&mods::inst_dir(&root, text(1))?, &check, packs_progress())?;
+                r["instance"] = i;
+                return Ok(r);
+            }
             if store.list(INSTANCES).iter().any(|i| i["name"] == text(0)) { bail!("Эта сборка уже установлена") }
             import(core, packs::bundled(bytes)?, text(0), json!({ "name": text(0), "icon": icon, "favorite": true }))?
         }
