@@ -17,6 +17,8 @@ export const themeGradient = (hue: number, sat: number) => `linear-gradient(135d
 /** Слабый компьютер: 4 ядра и меньше или 4 ГБ памяти и меньше. */
 export const isWeakPc = (): boolean => (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
 
+export const isLowFx = (s: Settings): boolean => s.lowPower === 'on' || (s.lowPower === 'auto' && isWeakPc())
+
 export function applyAppearance(s: Settings): void {
   const root = document.documentElement
   root.style.setProperty('--accent', s.accent)
@@ -24,5 +26,5 @@ export function applyAppearance(s: Settings): void {
   root.style.setProperty('--bgs', `${s.bgSat}%`)
   document.body.dataset.theme = 'dark' // оформление рассчитано на тёмный фон
   document.body.classList.toggle('noanim', !s.animations)
-  document.body.classList.toggle('lowfx', s.lowPower === 'on' || (s.lowPower === 'auto' && isWeakPc()))
+  document.body.classList.toggle('lowfx', isLowFx(s))
 }

@@ -32,6 +32,7 @@ import { BUILTIN_MS_CLIENT_ID } from './msclient'
 import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 import { startUninstall } from './uninstall'
+import sleepFx from './bundled/sleepfx.mrpack?asset'
 import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
 import sleepAdventures from './bundled/sleep-adventures.mrpack?asset'
 import boryaJar from './bundled/borya.jar?asset'
@@ -47,6 +48,7 @@ function sanitizeSettings(patch: Partial<Settings>): Partial<Settings> {
   if (p.accent !== undefined && !ACCENT_RE.test(p.accent)) delete p.accent
   if (p.bgHue !== undefined) p.bgHue = clamp(p.bgHue, 0, 360)
   if (p.bgSat !== undefined) p.bgSat = clamp(p.bgSat, 0, 45)
+  if (p.festive !== undefined && !['auto', 'on', 'off'].includes(p.festive)) delete p.festive
   if (p.backupKeep !== undefined) p.backupKeep = Math.round(clamp(p.backupKeep, 1, 30))
   if (p.discordAppId !== undefined) { p.discordAppId = p.discordAppId.trim(); if (p.discordAppId && !validAppId(p.discordAppId)) throw new Error('Application ID в Discord — число из 17–20 цифр') }
   if (p.gameDir !== undefined) { p.gameDir = p.gameDir.trim(); if (p.gameDir && !path.isAbsolute(p.gameDir)) throw new Error('Укажите полный путь к папке, например D:\\Games\\Minecraft') }
@@ -170,14 +172,28 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       return importPack(packs.inspectPack(file), path.basename(file).replace(/\.(mrpack|zip)$/i, ''))
     }),
     // Авторские сборки лежат внутри лаунчера: ставятся одной кнопкой на странице «Авторские проекты»
-    'packs:author': (name) => guard(async () => {
-      const AUTHOR: Record<string, { file: string; icon: string }> = { 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
+    'packs:author': (name, updateId) => guard(async () => {
+      const AUTHOR: Record<string, { file: string; icon: string }> = { SleepFX: { file: sleepFx, icon: 'bolt' }, 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
       const author = AUTHOR[name]
       if (!author) throw new Error('Неизвестная авторская сборка')
-      if (store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
-      const tmp = path.join(app.getPath('temp'), `sml-author-${Date.now()}.mrpack`)
+      if (!updateId && store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')
+      const tmp = path.join(app.getPath('temp'), `sml-author-${crypto.randomUUID()}.mrpack`)
       fs.copyFileSync(author.file, tmp)
-      try { return await importPack(packs.inspectPack(tmp), name, { name, icon: author.icon, favorite: true }) } finally { fs.rmSync(tmp, { force: true }) }
+      try {
+        if (updateId) {
+          const instance = instOf(validId(updateId))
+          if (name !== 'SleepFX' || instance.name !== name || instance.mc !== '1.21.1' || instance.loader !== 'fabric')
+            throw new Error('Для обновления нужна сборка SleepFX на Fabric 1.21.1')
+          const dir = path.join(store.gameRoot(), 'instances', instance.id)
+          const check = () => {
+            if (session.state().busy) throw new Error('Сначала закройте игру')
+            if (instOf(updateId).name !== name) throw new Error('Сборка изменилась')
+          }
+          check()
+          const { updateSleepFx } = await import('./engine/updateSleepFx')
+          return { instance, ...await updateSleepFx(dir, packs.readMrIndex(tmp), check, progress) }
+        }
+        return await importPack(packs.inspectPack(tmp), name, { name, icon: author.icon, favorite: true }) } finally { fs.rmSync(tmp, { force: true }) }
     }),
     'packs:install': (projectId) => guard(async () => importPack({ kind: 'mrpack', pack: packs.readMrIndex(await packs.fetchMrPack(store.gameRoot(), projectId)) }, 'Сборка')),
     'packs:export': (id, opts) => guard(async () => {

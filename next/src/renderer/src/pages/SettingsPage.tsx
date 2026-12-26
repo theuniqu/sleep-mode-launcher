@@ -7,7 +7,7 @@ import { AiSettingsPanel } from '../components/AiSettingsPanel'
 import { UpdateBanner } from '../components/UpdateBanner'
 import { useEffect, useState } from 'react'
 import { call } from '../api'
-import type { LowPower, Settings } from '@shared/ipc'
+import type { FestiveMode, LowPower, Settings } from '@shared/ipc'
 
 export function SettingsPage() {
   const { settings: s, save, preview } = useSettings()
@@ -51,6 +51,11 @@ export function SettingsPage() {
             <Range className="hue" min={0} max={360} value={s.bgHue} onChange={e => preview({ bgHue: +e.target.value })} onMouseUp={() => void save({ bgHue: s.bgHue, themePreset: null })} />
             <Range min={0} max={45} value={s.bgSat} onChange={e => preview({ bgSat: +e.target.value })} onMouseUp={() => void save({ bgSat: s.bgSat, themePreset: null })} />
           </div>
+        </div>
+        <div className="row"><div><b>Новогоднее оформление</b><span className="hint">Снег, гирлянда и ёлки. «Авто» — с 1 декабря по 14 января. Во время игры и в свёрнутом окне снег не движется</span></div>
+          <select className="dd" value={s.festive} onChange={e => void save({ festive: e.target.value as FestiveMode })}>
+            <option value="auto">Авто</option><option value="on">Включено</option><option value="off">Выключено</option>
+          </select>
         </div>
       </div>
       <div className="section-title">Обновления лаунчера</div>

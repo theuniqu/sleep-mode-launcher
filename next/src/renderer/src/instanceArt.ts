@@ -38,4 +38,4 @@ export function playtime(ms: number): string {
 }
 
 /** Авторские сборки: они живут на своей странице и не показываются на главной. */
-export const AUTHOR_NAMES = ['Sleep Atmosphere', 'Sleep Adventures']
+export const AUTHOR_NAMES = ['SleepFX', 'Sleep Atmosphere', 'Sleep Adventures']

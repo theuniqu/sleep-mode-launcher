@@ -1,0 +1,16 @@
+/* Новогоднее оформление (body.festive). Всё, что здесь, неподвижно; движутся только снег и гирлянда — components/Festive.tsx */
+.snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.garland { position: fixed; left: 204px; top: 112px; width: calc(100% - 204px); height: 28px; z-index: 3; pointer-events: none; }
+.firs { position: absolute; left: 0; bottom: 0; width: 100%; height: max(220px, 17.75vw); }
+.firs .f1 { fill: hsl(var(--bgh) 24% 9%); } .firs .f2 { fill: hsl(var(--bgh) 26% 12%); } .firs .f3 { fill: hsl(var(--bgh) 24% 17%); }
+body.festive #wallpaper::before { background:
+  radial-gradient(900px 440px at 78% 108%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+  radial-gradient(760px 320px at 70% -8%, rgba(255, 214, 150, .05), transparent 70%),
+  hsl(var(--bgh) var(--bgs) 6%); }
+/* снег на карточке и на кнопке запуска */
+body.festive .hero2::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; pointer-events: none; z-index: 1; background: repeat-x 0 0 / 420px 18px url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 18'><path fill='%23b9cbe6' d='M0 0H420V8C400 9 396 13 380 13S352 8 334 9 312 17 296 17 274 9 252 9 226 13 208 12 188 7 168 8 140 16 122 16 100 8 80 8 52 12 36 12 14 8 0 8Z'/><path fill='%23eef4ff' d='M0 0H420V5C400 6 396 10 380 10S352 5 334 6 312 14 296 14 274 6 252 6 226 10 208 9 188 4 168 5 140 13 122 13 100 5 80 5 52 9 36 9 14 5 0 5Z'/></svg>"); }
+body.festive .play-dock { position: relative; }
+body.festive .play-dock::before { content: ""; position: absolute; left: 4px; right: 4px; top: -6px; height: 16px; pointer-events: none; z-index: 1; background: no-repeat center / 100% 100% url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 152 16' preserveAspectRatio='none'><path fill='%23b9cbe6' d='M2 9C6 3 22 4 34 3S62 0 80 1 128 3 140 3 151 6 150 10 142 15 134 12 118 9 108 11 96 16 86 14 70 9 58 10 40 14 30 13 16 9 10 12 0 12 2 9Z'/><path fill='%23f3f7ff' d='M3 8C7 3 22 4 34 3S62 0 80 1 128 3 140 3 150 5 149 8 141 12 133 10 118 7 108 8 96 13 86 11 70 7 58 8 40 11 30 10 16 7 10 9 1 10 3 8Z'/></svg>"); }
+.brand .hat { fill: #d2574f; } .brand .fur { fill: #f3f7ff; }
+.tag.ny { color: #ffd79a; border-color: rgba(255, 196, 107, .38); background: rgba(255, 196, 107, .07); }
+.tag.ny svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }

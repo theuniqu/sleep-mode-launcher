@@ -1,5 +1,7 @@
 import { Icon, type IconName } from '../icons'
 import { usePlay } from '../play'
+import { useSettings } from '../useSettings'
+import { isFestive } from '@shared/festive'
 
 export type PageId = 'home' | 'library' | 'mods' | 'shots' | 'news' | 'author' | 'settings'
 const MAIN: { id: PageId; title: string; icon: IconName }[] = [
@@ -15,10 +17,11 @@ const MAIN: { id: PageId; title: string; icon: IconName }[] = [
 /** Левая колонка: логотип, разделы и постоянная кнопка запуска выбранной сборки. */
 export function Sidebar({ page, onNavigate }: { page: PageId; onNavigate: (p: PageId) => void }) {
   const { instances, selected, target, game, progress, stats, label, click, cancel } = usePlay()
+  const festive = isFestive(useSettings().settings.festive)
   const preparing = game.busy && !game.running
   return (
     <aside className="sidebar">
-      <div className="brand"><svg viewBox="0 0 32 32" aria-hidden><path d="M21 4a12 12 0 1 0 7 21A10 10 0 0 1 21 4z" /><path className="st" d="M26 6l.8 2.2L29 9l-2.2.8L26 12l-.8-2.2L23 9l2.2-.8z" /></svg><b>Sleep Mode</b></div>
+      <div className="brand"><svg viewBox="0 0 32 32" aria-hidden><path d="M21 4a12 12 0 1 0 7 21A10 10 0 0 1 21 4z" /><path className="st" d="M26 6l.8 2.2L29 9l-2.2.8L26 12l-.8-2.2L23 9l2.2-.8z" />{festive && <g transform="rotate(-24 13 6)"><path className="hat" d="M6 6C7 0 13-3 21-1c-3 1-3 4-2 7z" /><rect className="fur" x="4.5" y="4.8" width="16" height="3.6" rx="1.8" /><circle className="fur" cx="21.5" cy="-.4" r="2.1" /></g>}</svg><b>Sleep Mode</b></div>
       <nav className="nav">
         {MAIN.map(m => (
           <button key={m.id} className={`nav-item ${page === m.id ? 'active' : ''}`} onClick={() => onNavigate(m.id)}>

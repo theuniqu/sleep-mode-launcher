@@ -8,6 +8,8 @@ import { STEVE_ID, useActiveSkin } from '../skin/useActiveSkin'
 import { usePlay } from '../play'
 import { AiCrashHelper } from '../components/AiCrashHelper'
 import { CHANGELOG, kindOf, KIND_LABEL } from '../changelog'
+import { isFestive, newYearLabel } from '@shared/festive'
+import { useSettings } from '../useSettings'
 import { AUTHOR_NAMES, LOADER_NAMES, ago, playtime } from '../instanceArt'
 
 const fmtSpeed = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ/с` : `${Math.round(b / 1024)} КБ/с`)
@@ -15,6 +17,8 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day
 
 export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const { selected: current, target, state, game, progress, error, crash, label, click, cancel, clearCrash } = usePlay()
+  const { settings } = useSettings()
+  const newYear = isFestive(settings.festive) ? newYearLabel() : null
   const [skinDialog, setSkinDialog] = useState(false)
   const { skin, skins, accounts, reload: reloadSkin } = useActiveSkin()
   const activeAcc = accounts.list.find(a => a.id === accounts.active) ?? null
@@ -39,6 +43,7 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
             {state.state === 'install' && <span className="tag warn">Требуется установка</span>}
             {state.state === 'update' && <span className="tag warn">Есть обновление загрузчика</span>}
             {state.state === 'play' && <span className="tag ok"><i className="dot" /> Готова</span>}
+            {newYear && <span className="tag ny"><svg viewBox="0 0 12 12" aria-hidden><path d="M6 1v10M1.7 3.5l8.6 5M10.3 3.5l-8.6 5" /></svg>{newYear}</span>}
           </div>
           <h1>{title}</h1>
           <p>{about}</p>
