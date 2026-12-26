@@ -3,6 +3,8 @@
 
 export type ThemeMode = 'dark' | 'light' | 'auto'
 export type LowPower = 'auto' | 'on' | 'off'
+/** Новогоднее оформление: auto — только в праздничные дни. */
+export type FestiveMode = 'auto' | 'on' | 'off'
 export type Loader = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge'
 
 export interface Settings {
@@ -33,6 +35,7 @@ export interface Settings {
   backupKeep: number
   animations: boolean
   lowPower: LowPower
+  festive: FestiveMode
   discordRpc: boolean
   /** Свой Application ID Discord; пусто — встроенный. */
   discordAppId: string
@@ -177,7 +180,7 @@ export interface IpcChannels {
   'worlds:restore': { args: [instId: string, file: string]; result: Result<{ world: string }> }
   'worlds:deleteBackup': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
   'packs:import': { args: []; result: Result<PackImportResult> }
-  'packs:author': { args: [name: string]; result: Result<PackImportResult> }
+  'packs:author': { args: [name: string, updateId?: string]; result: Result<PackImportResult> }
   'packs:install': { args: [projectId: string]; result: Result<PackImportResult> }
   'packs:export': { args: [instId: string, opts: ExportOptions]; result: Result<PackExportResult> }
   'skins:list': { args: []; result: Skin[] }
@@ -251,6 +254,6 @@ export interface RendererApi {
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark', accent: '#8AA0D8', bgHue: 226, bgSat: 14, themePreset: 'sleep', language: 'ru', username: 'Steve',
   selectedVersion: null, selectedLoader: 'vanilla', selectedInstance: null, activeAccount: null,
-  autoRam: true, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '', hideOnLaunch: true, autoBackup: true, autoBoost: true, autoSkinMod: true, backupKeep: 5, animations: true, lowPower: 'auto',
+  autoRam: true, ramMb: 4096, javaPath: null, jvmArgs: '', gameDir: '', hideOnLaunch: true, autoBackup: true, autoBoost: true, autoSkinMod: true, backupKeep: 5, animations: true, lowPower: 'auto', festive: 'auto',
   discordRpc: true, discordAppId: '', updateRepo: 'theuniqu/sleep-mode-launcher', lastSeenVersion: null, msClientId: '', skinId: null
 }

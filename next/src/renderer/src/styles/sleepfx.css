@@ -1,0 +1,29 @@
+.fx-project {
+  flex: none;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid #bbd5ff38;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #1d273b, #10131d 75%);
+  box-shadow: inset 0 1px 0 #ffffff17, 0 14px 36px #0003;
+}
+.fx-stage { position: relative; isolation: isolate; display: flex; min-height: 315px; aspect-ratio: 2.64; width: 100%; max-height: 500px; }
+.fx-stage img { position: absolute; z-index: -2; right: 0; width: 77%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.fx-stage::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, #101628 2%, #141c30 23%, #111829cf 29%, transparent 51%), linear-gradient(0deg, #10131dbd, transparent 17%);
+}
+.fx-details { padding: 28px 3.6%; align-self: center; color: #f7fbff; }
+.fx-edition { font-size: 11px; letter-spacing: .16em; font-weight: 700; color: #b6ccf0; }
+.fx-details h3 { font: 700 clamp(34px, 3.6vw, 56px)/1.2 Unbounded, sans-serif; letter-spacing: -.05em; margin: 10px 0 6px; }
+.fx-details h3 span { color: #a7d6ff; }
+.fx-subtitle { font-size: 14px; color: #d3ddf2; }
+.fx-keys { margin: 21px 0; font-size: 13px; line-height: 2.4; color: #c6d3e9; }
+.fx-keys kbd { display: inline-block; margin-right: 6px; width: 23px; text-align: center; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 21px; background: #e4f3ff12; border: 1px solid #cde2ff42; border-radius: 6px; }
+.fx-details .btn.primary { min-width: 168px; background: linear-gradient(#e4f3ff, #a4cafa); color: #101c35; border: 1px solid #edf6ffab; border-radius: 12px; box-shadow: 0 5px 22px #82bbff29; }
+.fx-details .btn.primary:hover { color: #0c1932; background: #eef9ff; }
+.fx-scenes { display: flex; flex-wrap: wrap; margin: 0 16px; padding: 5px; gap: 2px; position: relative; border-radius: 16px; border: 1px solid #dfeeff2e; background: #d6e5ff0a; box-shadow: inset 0 1px #ffffff12; }
+.fx-scenes button { flex: auto; padding: 9px 5px; font-size: 13px; font-weight: 500; border: 1px solid transparent; border-radius: 11px; background: transparent; color: #c9d6e9; cursor: pointer; }
+.fx-scenes button:hover { background: #dfedff14; color: white; }
+.fx-scenes button[aria-pressed=true] { border-color: #cfe7ff5e; background: linear-gradient(#a6d2ff54, #98b3ff26); color: white; box-shadow: inset 0 1px #ffffff35, 0 2px 6px #0002; }
+.fx-caption { text-align: center; font-size: 13px; line-height: 1.5; color: #bcc9e1; padding: 13px 15px 16px; }

@@ -12,6 +12,7 @@ import { News } from './pages/News'
 import { AuthorProjects } from './pages/AuthorProjects'
 import { ModsPage } from './pages/ModsPage'
 import { DropZone } from './components/DropZone'
+import { Festive } from './components/Festive'
 
 export function App() {
   return <SettingsProvider><PlayProvider><Shell /></PlayProvider></SettingsProvider>
@@ -23,6 +24,7 @@ function Shell() {
   useEffect(reloadInstances, [page, reloadInstances])
   return (
     <>
+      <Festive />
       <Sidebar page={page} onNavigate={setPage} />
       <TopBar page={page} onNavigate={setPage} />
       <main className="content">
