@@ -1,5 +1,5 @@
 //! Каналы «интерфейс → лаунчер». Названия и ответы те же, что в next/src/shared/ipc.ts, поэтому интерфейс общий с версией на Electron.
-use crate::{accounts, addons::{self, skin, BORYA, MOD_SWITCH}, ai, auth, backups, bail, clean, core::Core, crash, diag, error::Res, game, instances, java, loaders, modrinth, mods, net::Cancel, packs::{self, Pack}, scan, secret, session, shared, shots, skins,
+use crate::{accounts, addons::{self, skin, BORYA, MOD_SWITCH}, ai, auth, backups, bail, clean, core::Core, crash, diag, error::Res, game, instances, java, loaders, migrate, modrinth, mods, net::Cancel, packs::{self, Pack}, scan, secret, session, shared, shots, skins,
     store::{INSTANCES, SKINS}, uninstall, update, util::{self, arr, cut, ls, memory, now_ms, open_url, st, uuid, valid_id}, versions};
 use serde_json::{json, Value};
 use std::{collections::HashSet, fs, path::Path, sync::Arc, time::Duration};
@@ -42,9 +42,10 @@ fn route(core: &Arc<Core>, channel: &str, args: &[Value]) -> Res<Value> {
         "app:info" => json!({ "version": env!("CARGO_PKG_VERSION"), "platform": "win32", "dataDir": store.dir(), "gameRoot": root, "memTotal": memory().0, "msBuiltin": true }),
         "app:uninstall" => {
             if core.session.is_running(None) { bail!("Сначала закройте игру") }
-            if !core.ui.confirm_uninstall() { return Ok(json!({ "started": false })) }
+            let keep_game = migrate::shared_with_old(&root, migrate::old_dir());
+            if !core.ui.confirm_uninstall(keep_game) { return Ok(json!({ "started": false })) }
             let own = st(&store.settings(), "gameDir").to_string();
-            uninstall::start(store.dir(), (!own.is_empty()).then(|| own.into()))?;
+            uninstall::start(store.dir(), (!own.is_empty() && !keep_game).then(|| own.into()))?;
             quit_soon(core);
             json!({ "started": true })
         }

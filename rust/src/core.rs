@@ -13,8 +13,8 @@ pub trait Ui: Send + Sync {
     fn quit(&self);
     fn pick_pack(&self) -> Option<PathBuf>;
     fn save_pack(&self, name: &str) -> Option<PathBuf>;
-    /// Системный вопрос об удалении всего; true — «да».
-    fn confirm_uninstall(&self) -> bool;
+    /// Системный вопрос об удалении; true — «да». keep_game — папка игры общая со старым лаунчером и остаётся.
+    fn confirm_uninstall(&self, keep_game: bool) -> bool;
 }
 
 pub struct Core {
@@ -58,7 +58,7 @@ impl Ui for FakeUi {
     fn quit(&self) {}
     fn pick_pack(&self) -> Option<PathBuf> { None }
     fn save_pack(&self, _: &str) -> Option<PathBuf> { None }
-    fn confirm_uninstall(&self) -> bool { false }
+    fn confirm_uninstall(&self, _: bool) -> bool { false }
 }
 /// Ядро во временной папке, без статуса в Discord.
 #[cfg(test)]

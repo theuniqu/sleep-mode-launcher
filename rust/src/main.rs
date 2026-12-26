@@ -2,7 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts; mod addons; mod ai; mod auth; mod backups; mod clean; mod core; mod crash; mod diag; mod discord; mod error; mod game;
-mod install; mod instances; mod ipc; mod java; mod launch; mod loaders; mod modrinth; mod mods; mod net; mod packs; mod progress; mod scan;
+mod install; mod instances; mod ipc; mod java; mod launch; mod loaders; mod migrate; mod modrinth; mod mods; mod net; mod packs; mod progress; mod scan;
 mod secret; mod session; mod shared; mod shots; mod skins; mod store; mod uninstall; mod update; mod util; mod versions;
 
 use crate::core::{Core, Ui};
@@ -58,9 +58,11 @@ impl Ui for TauriUi {
         let name: String = name.chars().map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { '_' } else { c }).collect();
         self.dialog("Экспорт сборки").add_filter("Сборка Modrinth", &["mrpack"]).set_file_name(format!("{name}.mrpack")).save_file()
     }
-    fn confirm_uninstall(&self) -> bool {
+    fn confirm_uninstall(&self, keep_game: bool) -> bool {
+        let what = if keep_game { "Будут удалены программа, ярлыки, аккаунты и настройки этого лаунчера. Сборки и миры останутся: ими пользуется прежняя версия Sleep Mode Launcher." }
+            else { "Будут удалены программа, ярлыки и все данные: сборки, миры, скриншоты, резервные копии, аккаунты, настройки и кэши. Вернуть их будет нельзя." };
         let d = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_buttons(rfd::MessageButtons::YesNo).set_title(TITLE)
-            .set_description("Удалить Sleep Mode Launcher полностью?\n\nБудут удалены программа, ярлыки и все данные: сборки, миры, скриншоты, резервные копии, аккаунты, настройки и кэши. Вернуть их будет нельзя.");
+            .set_description(format!("Удалить Sleep Mode Launcher?\n\n{what}"));
         matches!(match self.window() { Some(w) => d.set_parent(&w), None => d }.show(), rfd::MessageDialogResult::Yes)
     }
 }
@@ -76,7 +78,14 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| TauriUi(app.clone()).show()))
         .invoke_handler(tauri::generate_handler![call, win])
         .setup(|app| {
-            let core = Arc::new(Core::new(store::Store::open(), Box::new(TauriUi(app.handle().clone()))));
+            let store = store::Store::open();
+            if let Some(Err(e)) = migrate::old_dir().map(|old| migrate::run(&store, &old)) {
+                // без вопроса продолжать нельзя: появятся свои пустые данные, и перенос больше не запустится
+                let go = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_buttons(rfd::MessageButtons::YesNo).set_title(TITLE)
+                    .set_description(format!("Не удалось перенести сборки и настройки из прежней версии: {e}.\n\nСтарые файлы не изменены. Начать без них?\n\n«Нет» — закрыть лаунчер и попробовать позже.")).show();
+                if go != rfd::MessageDialogResult::Yes { std::process::exit(0) }
+            }
+            let core = Arc::new(Core::new(store, Box::new(TauriUi(app.handle().clone()))));
             let theme = core.store.settings()["theme"].as_str().unwrap_or("").to_string();
             app.manage(core.clone());
             let shown = Arc::new(AtomicBool::new(false));

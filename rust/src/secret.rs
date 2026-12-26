@@ -18,6 +18,10 @@ fn run(data: &[u8], protect: bool) -> Option<Vec<u8>> {
     }
 }
 
+pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> { run(data, false) }
+#[cfg(test)]
+pub fn protect(data: &[u8]) -> Option<Vec<u8>> { run(data, true) }
+
 /// Не получилось зашифровать — ошибка: открытым текстом секреты не сохраняются.
 pub fn seal(s: &str) -> Res<String> {
     if s.is_empty() { return Ok(String::new()) }
