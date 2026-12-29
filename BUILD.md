@@ -1,18 +1,18 @@
 # Сборка
 
-Нужны Windows, Node.js 22.18+ и интернет.
+Нужны Windows, Node.js 22.18+, Rust и интернет.
 
 ```
-npm ci
 npm ci --prefix next
-npm run dev      # запуск из исходников
-npm test         # тесты
-npm run dist     # установщик: next/dist/Sleep.Mode.Launcher-Setup-<версия>.exe
+cd next && npx electron-vite build            # интерфейс
+cd ../rust && cargo test                      # тесты
+npx @tauri-apps/cli@2 build                   # установщик: rust/target/release/bundle/nsis
 ```
 
-- `next/` — лаунчер: Electron, React, TypeScript (устройство описано в `next/README.md`).
-- `installer/` — окно установщика.
+- `rust/` — лаунчер: Rust, Tauri (устройство и проверки описаны в `rust/README.md`).
+- `next/src/renderer` — интерфейс: React, TypeScript.
+- `next/src/main`, `installer/` — прежняя версия на Electron (3.x), выпусков больше не будет.
 - `assets/` — логотип, шрифты, обои.
 - `tools/` — создание значков и обоев.
 
-Данные игрока лежат в `%APPDATA%\Sleep Mode Launcher\` и в репозиторий не попадают. Токены, ключ ИИ и прокси шифруются через Windows DPAPI.
+Данные игрока лежат в `%APPDATA%\Sleep Mode Launcher Rust\`, игра и сборки после переноса — в `%APPDATA%\Sleep Mode Launcher\game`. В репозиторий они не попадают. Токены, ключ ИИ и прокси шифруются через Windows DPAPI.

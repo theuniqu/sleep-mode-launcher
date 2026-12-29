@@ -78,7 +78,7 @@ Windows 10 или 11 (x64), интернет для первой установ�
 
 ## Для разработчиков
 
-Electron, React и TypeScript. Сборка описана в [BUILD.md](BUILD.md), ветки и релизы — в [GIT.md](GIT.md).
+Rust (Tauri), React и TypeScript. Сборка описана в [BUILD.md](BUILD.md), ветки и релизы — в [GIT.md](GIT.md).
 
 ---
 

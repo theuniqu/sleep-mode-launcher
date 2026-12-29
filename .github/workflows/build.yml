@@ -1,5 +1,5 @@
 # dev и pull request: проверка и пробный установщик.
-# main (слияние dev → main): то же самое и релиз, если версии из next/package.json ещё нет в Releases.
+# main (слияние dev → main): то же самое и релиз, если версии из rust/tauri.conf.json ещё нет в Releases.
 name: Сборка
 
 on:
@@ -20,7 +20,8 @@ defaults:
     shell: bash
 
 jobs:
-  build:
+  # Интерфейс общий с прежней версией на Electron, её тесты пока остаются
+  check:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -40,23 +41,43 @@ jobs:
         run: |
           npm run typecheck
           npm test
-      - name: Установщик
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Интерфейс
         working-directory: next
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
         run: |
-          npm run dist
-          mkdir -p release
-          cp dist/Sleep.Mode.Launcher-Setup-*.exe release/
-          node tools/release-notes.mjs release/*.exe > release/notes.md
-          cat release/notes.md
+          npm ci
+          npx electron-vite build
+      - name: Тесты и установщик
+        working-directory: rust
+        run: |
+          cargo test --locked
+          npx --yes @tauri-apps/cli@2.13.1 build
+          version=$(node -p "require('./tauri.conf.json').version")
+          mkdir -p ../release
+          cp "target/release/bundle/nsis/Sleep Mode Launcher_${version}_x64-setup.exe" "../release/Sleep.Mode.Launcher-Setup-$version.exe"
+          node ../next/tools/release-notes.mjs ../release/*.exe > ../release/notes.md
+          cat ../release/notes.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: setup
-          path: next/release/
+          path: release/
           retention-days: 7
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [check, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

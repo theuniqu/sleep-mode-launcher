@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CHANGELOG } from '../src/renderer/src/changelog.ts'
 
-const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const { version } = JSON.parse(fs.readFileSync(new URL('../../rust/tauri.conf.json', import.meta.url), 'utf8'))
 const entry = CHANGELOG.find(c => c.version === version)
 if (!entry) { console.error(`В changelog.ts нет записи для версии ${version}`); process.exit(1) }
 const lines = [...entry.added, ...entry.improved, ...entry.fixed].map(t => `- ${t}`)

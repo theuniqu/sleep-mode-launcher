@@ -8,7 +8,7 @@
 
 ## Релиз
 
-1. В `dev` поднять версию в `next/package.json` и добавить запись в `next/src/renderer/src/changelog.ts`.
+1. В `dev` поднять версию в `rust/tauri.conf.json` и `rust/Cargo.toml` и добавить запись в `next/src/renderer/src/changelog.ts`.
 2. Слить `dev` в `main` и отправить на GitHub.
 3. GitHub Actions соберёт установщик и создаст релиз `vX.Y.Z`. Лаунчеры игроков увидят обновление сами.
 
