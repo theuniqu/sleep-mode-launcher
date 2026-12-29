@@ -71,6 +71,12 @@ mod tests {
         assert!(newer("v3.10.0", "3.9.9") && newer("1.0.1", "1.0") && !newer("1.0", "1.0.0") && !newer("0.1.9", "0.2.0"));
     }
     #[test]
+    fn changelog_starts_with_this_version() {
+        let log = include_str!("../../next/src/renderer/src/changelog.ts");
+        assert_eq!(re!(r"version: '([\d.]+)'").captures(log).unwrap()[1], *CURRENT, "добавьте запись в changelog.ts");
+        assert!(include_str!("../tauri.conf.json").contains(&format!("\"version\": \"{CURRENT}\"")));
+    }
+    #[test]
     fn installer_is_chosen() {
         let a = |n: &str| json!({ "tag_name": "v9.0.0", "assets": [{ "name": n }] });
         assert!(choose(&a("Sleep.Mode.Launcher-Setup-9.0.0.exe")).unwrap().2.is_object());
