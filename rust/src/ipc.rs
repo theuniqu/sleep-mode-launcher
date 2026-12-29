@@ -42,10 +42,11 @@ fn route(core: &Arc<Core>, channel: &str, args: &[Value]) -> Res<Value> {
         "app:info" => json!({ "version": env!("CARGO_PKG_VERSION"), "platform": "win32", "dataDir": store.dir(), "gameRoot": root, "memTotal": memory().0, "msBuiltin": true }),
         "app:uninstall" => {
             if core.session.is_running(None) { bail!("Сначала закройте игру") }
-            let keep_game = migrate::shared_with_old(&root, migrate::old_dir());
+            let old = migrate::replaced();
+            let keep_game = old.is_none() && migrate::shared_with_old(&root, migrate::old_dir());
             if !core.ui.confirm_uninstall(keep_game) { return Ok(json!({ "started": false })) }
             let own = st(&store.settings(), "gameDir").to_string();
-            uninstall::start(store.dir(), (!own.is_empty() && !keep_game).then(|| own.into()))?;
+            uninstall::start(store.dir(), (!own.is_empty() && !keep_game).then(|| own.into()), old)?;
             quit_soon(core);
             json!({ "started": true })
         }

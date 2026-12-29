@@ -17,6 +17,9 @@ pub fn old_dir() -> Option<PathBuf> {
     Some(PathBuf::from(env::var_os("APPDATA")?).join("Sleep Mode Launcher"))
 }
 
+/// Папка данных старой версии, если установщик заменил саму программу: тогда данные принадлежат нам.
+pub fn replaced() -> Option<PathBuf> { old_dir().filter(|d| d.join("replaced-by-rust").exists()) }
+
 /// Нет файла — null; файл есть, но не читается — ошибка: иначе сборки пропали бы молча.
 fn load(dir: &Path, name: &str) -> Res<Value> {
     match fs::read(dir.join(name)) {
