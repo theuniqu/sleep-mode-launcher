@@ -38,4 +38,8 @@ export function playtime(ms: number): string {
 }
 
 /** Авторские сборки: они живут на своей странице и не показываются на главной. */
-export const AUTHOR_NAMES = ['SleepFX', 'Sleep Atmosphere', 'Sleep Adventures']
+export const HOUSEGUIDE = [
+  { name: 'HouseGuide Fabric 1.21.1', mc: '1.21.1', loader: 'fabric' },
+  { name: 'HouseGuide Forge 1.12.2', mc: '1.12.2', loader: 'forge' }
+] as const
+export const AUTHOR_NAMES = [...HOUSEGUIDE.map(p => p.name), 'SleepFX', 'Sleep Atmosphere', 'Sleep Adventures']

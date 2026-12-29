@@ -86,6 +86,8 @@ impl Bundled {
 /// Авторские сборки внутри лаунчера: (файл, значок).
 pub fn author_pack(name: &str) -> Res<(&'static [u8], &'static str)> {
     match name {
+        "HouseGuide Fabric 1.21.1" => Ok((include_bytes!("../../next/src/main/bundled/houseguide-fabric.mrpack"), "houseguide")),
+        "HouseGuide Forge 1.12.2" => Ok((include_bytes!("../../next/src/main/bundled/houseguide-forge.mrpack"), "houseguide")),
         "SleepFX" => Ok((include_bytes!("../../next/src/main/bundled/sleepfx.mrpack"), "bolt")),
         "Sleep Atmosphere" => Ok((include_bytes!("../../next/src/main/bundled/sleep-atmosphere.mrpack"), "forest")),
         "Sleep Adventures" => Ok((include_bytes!("../../next/src/main/bundled/sleep-adventures.mrpack"), "trail")),
@@ -166,6 +168,33 @@ mod tests {
     fn author_packs_open() {
         for n in ["SleepFX", "Sleep Atmosphere", "Sleep Adventures"] { assert_eq!(crate::packs::bundled(author_pack(n).unwrap().0).unwrap().loader, "fabric") }
         assert!(author_pack("x").is_err());
+    }
+    #[test]
+    fn houseguide_packs_install_side_by_side() {
+        let root = util::temp("houseguide");
+        for (name, mc, loader, version) in [
+            ("HouseGuide Fabric 1.21.1", "1.21.1", "fabric", "0.20.1"),
+            ("HouseGuide Forge 1.12.2", "1.12.2", "forge", "14.23.5.2860"),
+        ] {
+            let (bytes, icon) = author_pack(name).unwrap();
+            assert_eq!(icon, "houseguide");
+            let pack = crate::packs::bundled(bytes).unwrap();
+            assert_eq!(pack.name, name);
+            assert_eq!(pack.mc, mc);
+            assert_eq!(pack.loader, loader);
+            assert_eq!(pack.loader_version.as_deref(), Some(version));
+            let dir = root.join(loader);
+            let result = crate::packs::apply(pack, &dir, Box::new(|_| {}), &Cancel::default()).unwrap();
+            assert_eq!(result["failed"], json!([]));
+            let mods = dir.join("mods");
+            assert_eq!(util::ls(&mods).len(), if loader == "fabric" { 2 } else { 1 });
+            assert_eq!(mods.join("fabric-api-0.116.15+1.21.1.jar").is_file(), loader == "fabric");
+            let jar = fs::File::open(mods.join(format!("houseguide-{loader}-{mc}-1.1.0.jar"))).unwrap();
+            let zip = zip::ZipArchive::new(jar).unwrap();
+            assert_eq!(zip.file_names().any(|n| n == "fabric.mod.json"), loader == "fabric");
+            assert!(zip.file_names().any(|n| n.ends_with("/studio/Studio.class")));
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn sleepfx_update_keeps_player_files() {

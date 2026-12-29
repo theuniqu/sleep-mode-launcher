@@ -1,0 +1,36 @@
+.hg-project {
+  flex: none;
+  margin-top: 16px;
+  overflow: hidden;
+  color: #f0fffa;
+  border-radius: 20px;
+  border: 1px solid #a9fff631;
+  background: radial-gradient(ellipse at 2% 2%, #225054, transparent 65%), #101b25;
+  box-shadow: inset 0 1px #ffffff18, 0 12px 30px #0002;
+  container-type: inline-size;
+}
+.hg-body { display: grid; grid-template-columns: 39% 61%; align-items: center; padding: 22px; }
+.hg-info { padding-right: 22px; }
+.hg-edition { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #a1e2d4; }
+.hg-info h3 { margin: 10px 0; font: 700 clamp(26px, 4.1cqw, 54px)/1.2 Unbounded, sans-serif; letter-spacing: -.05em; }
+.hg-info h3 span { color: #85f4dc; }
+.hg-info p { margin: 10px 0 20px; font-size: 14px; color: #d3e6e9; line-height: 1.55; }
+.hg-hints, .hg-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 12px; }
+.hg-hints kbd { border: 1px solid #94efdd50; border-radius: 7px; padding: 3px 6px; background: #d6fff414; font: bold 12px monospace; }
+.hg-hints kbd + kbd { margin-left: 6px; }
+.hg-gallery img { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 12px; border: 1px solid #c0eeff29; }
+.hg-tabs { margin-top: 10px; }
+.hg-tabs button { flex: auto; font-size: 12px; color: #c9e6e7; border-radius: 12px; background: #ffffff0d; padding: 6px 9px; }
+.hg-tabs button:hover { background: #ffffff23; }
+.hg-tabs button[aria-pressed=true] { color: #11272e; background: #91f3d9; }
+.hg-versions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #ffffff1a; background: #030b143b; }
+.hg-build { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 16px 22px; }
+.hg-build + .hg-build { border-left: 1px solid #ffffff1a; }
+.hg-build strong { font-size: 15px; }
+.hg-build small { display: block; margin-top: 4px; color: #aac3c9; font-size: 12px; }
+.hg-build button { max-width: 100%; white-space: normal; }
+@container (max-width: 680px) {
+  .hg-body, .hg-versions { grid-template-columns: 1fr; gap: 0; }
+  .hg-info { padding: 0 0 18px; }
+  .hg-build + .hg-build { border-left: none; border-top: 1px solid #ffffff1a; }
+}

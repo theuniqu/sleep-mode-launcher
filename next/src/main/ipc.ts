@@ -33,6 +33,8 @@ import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 import { startUninstall } from './uninstall'
 import sleepFx from './bundled/sleepfx.mrpack?asset'
+import houseGuideFabric from './bundled/houseguide-fabric.mrpack?asset'
+import houseGuideForge from './bundled/houseguide-forge.mrpack?asset'
 import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
 import sleepAdventures from './bundled/sleep-adventures.mrpack?asset'
 import boryaJar from './bundled/borya.jar?asset'
@@ -174,7 +176,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     }),
     // Авторские сборки лежат внутри лаунчера: ставятся одной кнопкой на странице «Авторские проекты»
     'packs:author': (name, updateId) => guard(async () => {
-      const AUTHOR: Record<string, { file: string; icon: string }> = { SleepFX: { file: sleepFx, icon: 'bolt' }, 'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' }, 'Sleep Adventures': { file: sleepAdventures, icon: 'trail' } }
+      const AUTHOR: Record<string, { file: string; icon: string }> = {
+        'HouseGuide Fabric 1.21.1': { file: houseGuideFabric, icon: 'houseguide' },
+        'HouseGuide Forge 1.12.2': { file: houseGuideForge, icon: 'houseguide' },
+        SleepFX: { file: sleepFx, icon: 'bolt' },
+        'Sleep Atmosphere': { file: sleepAtmosphere, icon: 'forest' },
+        'Sleep Adventures': { file: sleepAdventures, icon: 'trail' }
+      }
       const author = AUTHOR[name]
       if (!author) throw new Error('Неизвестная авторская сборка')
       if (!updateId && store.instances.read().some(i => i.name === name)) throw new Error('Эта сборка уже установлена')

@@ -5,6 +5,7 @@ import { useSettings } from '../useSettings'
 import { usePlay } from '../play'
 import type { PageId } from '../components/Sidebar'
 import { iconUrl, LOADER_NAMES, playtime } from '../instanceArt'
+import { HouseGuideProject } from './HouseGuideProject'
 import { SleepFxProject } from './SleepFxProject'
 
 /** Авторские проекты: сборки, которые автор лаунчера собрал сам. Сборка находится по имени среди установленных. */
@@ -69,6 +70,8 @@ export function AuthorProjects({ onNavigate }: { onNavigate: (p: PageId) => void
       <div className="page-head">
         <div><h2 className="title">Авторские проекты</h2><div className="muted" style={{ marginTop: 4 }}>Сборки, которые я собрал сам</div></div>
       </div>
+      <HouseGuideProject instances={list} install={name => void install(name)} busy={busy} active={activeProject} error={error}
+        library={() => onNavigate('library')} />
       <SleepFxProject updated={updated} instance={list.find(i => i.name === 'SleepFX')} install={() => void install('SleepFX', list.find(i => i.name === 'SleepFX')?.id)}
         busy={busy} active={activeProject === 'SleepFX'} error={error} />
       {PROJECTS.map(p => {
