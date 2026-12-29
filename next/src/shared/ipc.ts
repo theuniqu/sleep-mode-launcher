@@ -167,7 +167,7 @@ export interface IpcChannels {
   'mc:cancel': { args: []; result: boolean }
   'mc:stop': { args: []; result: boolean }
   'mc:state': { args: []; result: GameState }
-  'game:status': { args: [req: { versionId: string; loader: Loader }]; result: PlayState }
+  'game:status': { args: [req: { versionId: string; loader: Loader; loaderVersion?: string }]; result: PlayState }
   'java:list': { args: []; result: JavaEntry[] }
   'loader:versions': { args: [loader: Loader, mc: string]; result: Result<{ versions: LoaderVersionEntry[] }> }
   'mods:search': { args: [q: SearchQuery]; result: Result<SearchResult> }

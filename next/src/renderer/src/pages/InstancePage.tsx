@@ -56,7 +56,7 @@ export function InstancePage({ inst, onBack, onNavigate, onChange }: Props) {
 function Overview({ inst, onChange, onBack }: { inst: Instance; onChange: (l: Instance[]) => void; onBack: () => void }) {
   const [status, setStatus] = useState<PlayState | null>(null)
   const [error, setError] = useState('')
-  useEffect(() => { void call('game:status', { versionId: inst.mc, loader: inst.loader }).then(setStatus) }, [inst.mc, inst.loader])
+  useEffect(() => { void call('game:status', { versionId: inst.mc, loader: inst.loader, loaderVersion: inst.loaderVersion }).then(setStatus) }, [inst.mc, inst.loader, inst.loaderVersion])
   const remove = async () => {
     const files = window.confirm(`Удалить сборку «${inst.name}»?\n\nOK — вместе с её файлами (моды, миры, настройки). Это нельзя отменить.\nОтмена — вернуться.`)
     if (!files) return

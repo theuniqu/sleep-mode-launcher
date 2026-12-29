@@ -96,7 +96,7 @@ fn route(core: &Arc<Core>, channel: &str, args: &[Value]) -> Res<Value> {
         "mc:cancel" => core.session.cancel().into(),
         "mc:stop" => core.session.stop().into(),
         "mc:state" => core.session.state(),
-        "game:status" => game::status(&root, st(arg(0), "versionId"), st(arg(0), "loader")),
+        "game:status" => game::status(&root, st(arg(0), "versionId"), st(arg(0), "loader"), arg(0)["loaderVersion"].as_str()),
         "java:list" => java::list_json(&root),
         "loader:versions" => json!({ "versions": loaders::list_json(text(0), text(1))? }),
 

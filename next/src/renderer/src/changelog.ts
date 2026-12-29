@@ -8,6 +8,12 @@ export const kindOf = (c: ChangelogEntry): ChangeKind => (c.added.length ? 'adde
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '4.0.2', date: '2026-12-29',
+    added: ['HouseGuide в «Авторских проектах» доступен для Fabric 1.21.1 и Forge 1.12.2. Мастерская открывается клавишей H.'],
+    improved: [],
+    fixed: ['После установки HouseGuide лаунчер учитывает закреплённую версию Forge и показывает «Играть», даже если сайт Forge рекомендует другую версию.'],
+  },
+  {
     version: '4.0.1', date: '2026-12-29',
     added: [
       'HouseGuide 1.1.0 в «Авторских проектах». Сборки для Fabric 1.21.1 и Forge 1.12.2 устанавливаются отдельно. Можно поставить обе.',

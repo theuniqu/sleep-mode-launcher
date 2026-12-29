@@ -70,8 +70,15 @@ export function PlayProvider({ children }: { children: ReactNode }) {
     return versionId ? { versionId, loader, instanceId: selected?.id ?? null, loaderVersion: selected?.loaderVersion } : null
   }, [selected, settings.selectedVersion, settings.selectedLoader, latest])
 
-  const refreshStatus = useCallback(() => { if (target) void call('game:status', { versionId: target.versionId, loader: target.loader }).then(setState) }, [target])
-  useEffect(refreshStatus, [refreshStatus, game.busy])
+  useEffect(() => {
+    if (!target) return
+    let stale = false
+    const { versionId, loader, loaderVersion } = target
+    void call('game:status', { versionId, loader, loaderVersion }).then(next => {
+      if (!stale) setState(next)
+    })
+    return () => { stale = true }
+  }, [target, game.busy])
 
   const play = async () => {
     if (!target) return

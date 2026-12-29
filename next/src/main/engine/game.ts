@@ -76,10 +76,11 @@ export async function prepare(root: string, opts: PlayOptions, { emit, log = () 
 export type PlayState = { state: 'install' } | { state: 'play'; installed?: string } | { state: 'update'; installed: string; latest: string }
 
 /** Что показать на кнопке: Установить / Играть / Обновить (есть более новая версия загрузчика). */
-export async function status(root: string, { versionId, loader = 'vanilla' }: { versionId: string; loader?: Loader }): Promise<PlayState> {
+export async function status(root: string, { versionId, loader = 'vanilla', loaderVersion }: { versionId: string; loader?: Loader; loaderVersion?: string }): Promise<PlayState> {
   let m: { id: string; loaderVersion?: string }
   try { m = JSON.parse(fs.readFileSync(markPath(root, versionId, loader), 'utf8')) as typeof m } catch { return { state: 'install' } }
   if (!fs.existsSync(path.join(root, 'versions', m.id, m.id + '.json'))) return { state: 'install' }
+  if (loader !== 'vanilla' && loaderVersion) return m.loaderVersion === loaderVersion ? { state: 'play', installed: loaderVersion } : { state: 'install' }
   if (loader !== 'vanilla' && m.loaderVersion) {
     try {
       const list = await loaders.versionsFor(loader, versionId)

@@ -13,6 +13,8 @@ const FILTERS: { id: 'all' | 'fav' | Loader; title: string }[] = [{ id: 'all', t
 const SORTS: { id: Sort; title: string }[] = [{ id: 'recent', title: 'Недавние' }, { id: 'name', title: 'По названию' }, { id: 'version', title: 'По версии' }, { id: 'played', title: 'По времени игры' }]
 const STATUS: Record<PlayState['state'], [string, string]> = { install: ['gray', 'Не установлена'], play: ['ok', 'Готова'], update: ['warn', 'Доступно обновление'] }
 
+const statusKey = (i: Instance) => `${i.loader}|${i.mc}|${i.loaderVersion ?? ''}`
+
 export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const { settings, save } = useSettings()
   const [list, setList] = useState<Instance[]>([])
@@ -35,8 +37,8 @@ export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   // Состояние установки каждой сборки (одинаковые версии запрашиваются один раз)
   useEffect(() => {
     let dead = false
-    const keys = new Map(list.map(i => [`${i.loader}|${i.mc}`, i]))
-    void Promise.all([...keys].map(async ([k, i]) => [k, await call('game:status', { versionId: i.mc, loader: i.loader })] as const)).then(rows => { if (!dead) setStatuses(Object.fromEntries(rows)) })
+    const keys = new Map(list.map(i => [statusKey(i), i]))
+    void Promise.all([...keys].map(async ([k, i]) => [k, await call('game:status', { versionId: i.mc, loader: i.loader, loaderVersion: i.loaderVersion })] as const)).then(rows => { if (!dead) setStatuses(Object.fromEntries(rows)) })
     return () => { dead = true }
   }, [list])
 
@@ -86,7 +88,7 @@ export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       {notice && <div className="muted">{notice}</div>}
       <div className="grid">
         {shown.map(i => {
-          const st = statuses[`${i.loader}|${i.mc}`]
+          const st = statuses[statusKey(i)]
           const [cls, label] = st ? STATUS[st.state] : ['gray', '…']
           const sel = settings.selectedInstance === i.id
           return (

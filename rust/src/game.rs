@@ -52,12 +52,17 @@ pub fn prepare(root: &Path, p: &Play, t: &Tracker, cancel: &Cancel, log: &dyn Fn
 }
 
 /// Что показать на кнопке: «Установить», «Играть» или «Обновить».
-pub fn status(root: &Path, mc: &str, loader: &str) -> Value {
+pub fn status(root: &Path, mc: &str, loader: &str, pinned: Option<&str>) -> Value {
     let none = json!({ "state": "install" });
     if versions::valid(mc).is_err() || !loaders::ALL.contains(&loader) { return none }
     let Some(m) = read_json(&loaders::mark_path(root, loader, mc)) else { return none };
     if versions::valid(st(&m, "id")).is_err() || !json_path(root, st(&m, "id")).exists() { return none }
     let have = st(&m, "loaderVersion");
+    // Метка общая на пару Minecraft/загрузчик. Для закреплённой сборки сравниваем
+    // её с версией из манифеста, даже если на сайте рекомендуют другую.
+    if let Some(want) = pinned.filter(|v| loader != "vanilla" && !v.is_empty()) {
+        return if want == have { json!({ "state": "play", "installed": have }) } else { none };
+    }
     if loader != "vanilla" && !have.is_empty() {
         // нет сети — считаем, что обновлений нет
         if let Some(l) = loaders::versions_for(loader, mc, &Cancel::default()).ok().and_then(|l| loaders::best(&l).map(|v| v.version.clone())) {
@@ -99,6 +104,21 @@ mod tests {
     fn rec() -> Recommend { Recommend { min_mb: 2048, rec_mb: 4096, jvm: vec![], total_mb: 16384 } }
 
     #[test]
+    fn houseguide_status_respects_pack_loader() {
+        let root = crate::util::temp("pinned-loader");
+        let mc = "1.12.2";
+        let id = "1.12.2-forge-14.23.5.2860";
+        let version = "14.23.5.2860";
+        let path = loaders::mark_path(&root, "forge", mc);
+        write_atomic(&path, json!({"id": id, "loaderVersion": version}).to_string().as_bytes()).unwrap();
+        assert_eq!(status(&root, mc, "forge", Some(version))["state"], "install");
+        write_atomic(&json_path(&root, id), b"{}").unwrap();
+        assert_eq!(status(&root, mc, "forge", Some(version))["state"], "play");
+        assert_eq!(status(&root, mc, "forge", Some("14.23.5.2859"))["state"], "install");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn ram_rules() {
         assert_eq!(resolve_ram(None, &rec(), true).mb, 4096);
         assert_eq!(resolve_ram(Some(6144), &rec(), true).mb, 6144);
@@ -132,7 +152,12 @@ mod tests {
                     "switch" => crate::addons::MOD_SWITCH.install(&root, &inst).unwrap(),
                     "skin" => crate::addons::skin::install(&root, &inst).unwrap(),
                     x if x.starts_with("server:") => p.server = Some(x[7..].into()),
-                    x if x.starts_with("pack:") => { crate::packs::apply(crate::packs::bundled(crate::addons::author_pack(&x[5..].replace('_', " ")).unwrap().0).unwrap(), &dir, Box::new(|_| {}), &Cancel::default()).unwrap(); }
+                    x if x.starts_with("pack:") => {
+                        let pack = crate::packs::bundled(crate::addons::author_pack(&x[5..].replace('_', " ")).unwrap().0).unwrap();
+                        assert_eq!((pack.mc.as_str(), pack.loader.as_str()), (mc, loader));
+                        p.loader_version = pack.loader_version.clone();
+                        crate::packs::apply(pack, &dir, Box::new(|_| {}), &Cancel::default()).unwrap();
+                    }
                     jar => { std::fs::create_dir_all(dir.join("mods")).unwrap(); std::fs::copy(jar, dir.join("mods").join(Path::new(jar).file_name().unwrap())).unwrap(); }
                 }
             }
@@ -159,7 +184,7 @@ mod tests {
             let lines = log.lock().unwrap();
             std::fs::write(root.join(format!("{id}.log")), lines.join("\n")).unwrap();
             assert!(ok, "{spec}: игра не дошла до меню\n{}", lines.iter().rev().take(40).rev().cloned().collect::<Vec<_>>().join("\n"));
-            assert_eq!(status(&root, mc, loader)["state"], "play");
+            assert_eq!(status(&root, mc, loader, p.loader_version.as_deref())["state"], "play");
             eprintln!("OK {spec}: Java {}, подготовка {:.1} с, до меню {:.1} с", prep.java.major, ready.as_secs_f32(), menu.as_secs_f32());
         }
     }
