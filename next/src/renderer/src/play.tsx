@@ -22,6 +22,8 @@ interface PlayCtx {
   label: string
   /** Кнопка запуска нажата: играть, остановить или ничего (идёт подготовка). */
   click: () => void
+  /** Запустить сборку и сразу зайти на сервер. */
+  join: (inst: Instance, server: string) => void
   cancel: () => void
   clearCrash: () => void
   reloadInstances: () => void
@@ -77,10 +79,16 @@ export function PlayProvider({ children }: { children: ReactNode }) {
     const r = await call('mc:play', { instanceId: target.instanceId, versionId: target.versionId, loader: target.loader, loaderVersion: target.loaderVersion })
     if (!r.ok && r.error !== 'Отменено') setError(r.error)
   }
+  const join = async (i: Instance, server: string) => {
+    setError('')
+    const r = await call('mc:play', { instanceId: i.id, versionId: i.mc, loader: i.loader, loaderVersion: i.loaderVersion, server })
+    if (!r.ok && r.error !== 'Отменено') setError(r.error)
+  }
   const label = game.running ? 'Остановить' : game.busy ? `${progress?.percent ?? 0}%` : state.state === 'install' ? 'Установить' : state.state === 'update' ? 'Обновить' : 'Играть'
   const value: PlayCtx = {
     instances, versions, selected, target, state, game, progress, stats, error, crash, label,
     click: () => { if (game.running) void call('mc:stop'); else if (!game.busy) void play() },
+    join: (i, server) => { if (!game.busy) void join(i, server) },
     cancel: () => void call('mc:cancel'),
     clearCrash: () => setCrash(null),
     reloadInstances

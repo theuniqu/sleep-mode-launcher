@@ -4,6 +4,7 @@ import { call } from '../api'
 import { useSettings } from '../useSettings'
 import type { PageId } from '../components/Sidebar'
 import { InstanceDialog } from '../components/InstanceDialog'
+import { FriendCodeDialog } from '../components/Friends'
 import { InstancePage } from './InstancePage'
 import { LOADER_NAMES, ago, iconUrl } from '../instanceArt'
 
@@ -18,6 +19,8 @@ export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const [versions, setVersions] = useState<VersionList | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [friendCode, setFriendCode] = useState(false)
+  const [notice, setNotice] = useState('')
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all')
   const [sort, setSort] = useState<Sort>('recent')
@@ -74,11 +77,13 @@ export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           <input className="field" placeholder="Поиск" value={q} onChange={e => setQ(e.target.value)} style={{ width: 180 }} />
           <select className="dd" value={sort} onChange={e => setSort(e.target.value as Sort)}>{SORTS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
           <button className="btn" onClick={() => void importPack()} disabled={importing !== null}>{importing ?? 'Импорт'}</button>
+          <button className="btn" onClick={() => { setNotice(''); setFriendCode(true) }}>Код друга</button>
           <button className="btn primary" onClick={() => setCreating(true)}>+ Новая сборка</button>
         </div>
       </div>
       <div className="chips">{FILTERS.map(f => <button key={f.id} className={`chip ${filter === f.id ? 'on' : ''}`} onClick={() => setFilter(f.id)}>{f.title}</button>)}</div>
       {error && <div className="muted" style={{ color: '#ff8a82' }}>{error}</div>}
+      {notice && <div className="muted">{notice}</div>}
       <div className="grid">
         {shown.map(i => {
           const st = statuses[`${i.loader}|${i.mc}`]
@@ -99,6 +104,7 @@ export function Library({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         <div className="inst glass add" onClick={() => setCreating(true)}><span style={{ fontSize: 28 }}>+</span><span>Новая сборка</span></div>
         {list.length > 0 && shown.length === 0 && <div className="empty glass" style={{ gridColumn: '1/-1' }}><b>Ничего не найдено</b>Измените запрос или фильтр</div>}
       </div>
+      {friendCode && <FriendCodeDialog onClose={() => setFriendCode(false)} onDone={(_, note) => { setFriendCode(false); setNotice(note); void call('inst:list').then(setList) }} />}
       {creating && <InstanceDialog versions={versions} onClose={() => setCreating(false)} onCreated={l => { setList(l) }} />}
     </>
   )

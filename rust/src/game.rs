@@ -8,6 +8,8 @@ pub struct Play {
     pub version: String, pub loader: String, pub loader_version: Option<String>, pub instance: Option<String>,
     pub username: String, pub auth: Option<Auth>, pub ram_mb: Option<u64>, pub java_path: Option<PathBuf>, pub jvm: Vec<String>,
     pub repair: bool, pub demo: bool,
+    /// Сервер, на который игра зайдёт сразу после запуска.
+    pub server: Option<String>,
 }
 
 pub struct Prepared { pub vj: Value, pub java: Java, pub rec: Recommend }
@@ -85,7 +87,7 @@ pub fn command(root: &Path, p: &Play, prep: &Prepared) -> Res<(launch::Cmd, Ram)
     let ram = resolve_ram(p.ram_mb, &prep.rec, prep.java.is64);
     // свои флаги заменяют рекомендуемые, иначе конфликтуют сборщики мусора
     let jvm = if p.jvm.is_empty() { prep.rec.jvm.clone() } else { p.jvm.clone() };
-    let cmd = launch::build(root, &prep.vj, launch::Options { username: p.username.clone(), java: prep.java.path.clone(), game_dir: dir_of(root, p.instance.as_deref()), ram_mb: ram.mb, jvm, auth: p.auth.clone(), demo: p.demo })?;
+    let cmd = launch::build(root, &prep.vj, launch::Options { username: p.username.clone(), java: prep.java.path.clone(), game_dir: dir_of(root, p.instance.as_deref()), ram_mb: ram.mb, jvm, auth: p.auth.clone(), demo: p.demo, server: p.server.clone() })?;
     Ok((cmd, ram))
 }
 
@@ -121,7 +123,7 @@ mod tests {
             let tag: String = extra.iter().map(|x| Path::new(x).file_stem().unwrap().to_string_lossy().chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()).collect();
             let id = format!("live-{}-{loader}{tag}", mc.replace('.', "_"));
             let heavy = extra.iter().any(|x| x.starts_with("pack:"));
-            let p = Play { version: mc.into(), loader: loader.into(), instance: Some(id.clone()), username: "Player".into(), ram_mb: Some(if heavy { 3072 } else { 2048 }), demo: true, ..Default::default() };
+            let mut p = Play { version: mc.into(), loader: loader.into(), instance: Some(id.clone()), username: "Player".into(), ram_mb: Some(if heavy { 3072 } else { 2048 }), demo: true, ..Default::default() };
             let inst = json!({ "id": id, "mc": mc, "loader": loader });
             for x in &extra {
                 let dir = dir_of(&root, Some(&id));
@@ -129,6 +131,7 @@ mod tests {
                     "borya" => crate::addons::BORYA.install(&root, &inst).unwrap(),
                     "switch" => crate::addons::MOD_SWITCH.install(&root, &inst).unwrap(),
                     "skin" => crate::addons::skin::install(&root, &inst).unwrap(),
+                    x if x.starts_with("server:") => p.server = Some(x[7..].into()),
                     x if x.starts_with("pack:") => { crate::packs::apply(crate::packs::bundled(crate::addons::author_pack(&x[5..].replace('_', " ")).unwrap().0).unwrap(), &dir, Box::new(|_| {}), &Cancel::default()).unwrap(); }
                     jar => { std::fs::create_dir_all(dir.join("mods")).unwrap(); std::fs::copy(jar, dir.join("mods").join(Path::new(jar).file_name().unwrap())).unwrap(); }
                 }

@@ -1,5 +1,5 @@
 //! Каналы «интерфейс → лаунчер». Названия и ответы те же, что в next/src/shared/ipc.ts, поэтому интерфейс общий с версией на Electron.
-use crate::{accounts, addons::{self, skin, BORYA, MOD_SWITCH}, ai, auth, backups, bail, clean, core::Core, crash, diag, error::Res, game, instances, java, loaders, migrate, modrinth, mods, net::Cancel, packs::{self, Pack}, scan, secret, session, shared, shots, skins,
+use crate::{accounts, addons::{self, skin, BORYA, MOD_SWITCH}, ai, auth, backups, bail, clean, core::Core, crash, diag, error::Res, friends, game, instances, java, loaders, migrate, modrinth, mods, net::Cancel, packs::{self, Pack}, scan, secret, servers, session, shared, shots, skins,
     store::{INSTANCES, SKINS}, uninstall, update, util::{self, arr, cut, ls, memory, now_ms, open_url, st, uuid, valid_id}, versions};
 use serde_json::{json, Value};
 use std::{collections::HashSet, fs, path::Path, sync::Arc, time::Duration};
@@ -130,6 +130,21 @@ fn route(core: &Arc<Core>, channel: &str, args: &[Value]) -> Res<Value> {
         "share:scan" => json!({ "scan": shared::scan(&root) }),
         "share:run" => shared::share(&root),
         "drop:files" => dropped(core, arr(&json!({ "p": arg(0) }), "p"))?,
+
+        /* ---------- игра с друзьями ---------- */
+        "servers:set" => { let i = inst()?; let l = servers::clean(arg(1))?; json!({ "instances": store.patch_instance(st(&i, "id"), json!({ "servers": l }))? }) }
+        "servers:ping" => json!({ "status": servers::ping(text(0))? }),
+        "servers:network" => servers::network(core.session.lan()),
+        "friends:share" => friends::share(store, id()?)?,
+        "friends:preview" => friends::preview(store, text(0))?,
+        "friends:join" => {
+            let p = friends::preview(store, text(0))?;
+            let s = core.session.state();
+            if s["busy"] == true && p["instanceId"].is_string() && s["instanceId"] == p["instanceId"] { bail!("Сначала закройте игру") }
+            let r = friends::join(store, text(0), packs_progress())?;
+            if r["updated"] == false { auto_skin_mod(core, r["instance"].clone()) }
+            r
+        }
 
         /* ---------- миры ---------- */
         "worlds:list" => json!({ "worlds": backups::worlds(&root, id()?)?, "backups": backups::list(&root, id()?)? }),

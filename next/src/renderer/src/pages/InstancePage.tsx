@@ -6,11 +6,13 @@ import type { PageId } from '../components/Sidebar'
 import { InstanceTools } from '../components/InstanceTools'
 import { Shots } from './Shots'
 import { Range } from '../components/Range'
+import { Friends } from '../components/Friends'
+import { usePlay } from '../play'
 import { ICON_NAMES, LOADER_NAMES, ago, iconFor, iconUrl, playtime } from '../instanceArt'
 import { BundledModCard } from '../components/BundledModCard'
 
-type Tab = 'overview' | 'mods' | 'worlds' | 'resources' | 'settings' | 'shots'
-const TABS: { id: Tab; title: string }[] = [{ id: 'overview', title: 'Обзор' }, { id: 'mods', title: 'Моды' }, { id: 'worlds', title: 'Миры' }, { id: 'resources', title: 'Ресурсы' }, { id: 'settings', title: 'Настройки' }, { id: 'shots', title: 'Скриншоты' }]
+type Tab = 'overview' | 'mods' | 'friends' | 'worlds' | 'resources' | 'settings' | 'shots'
+const TABS: { id: Tab; title: string }[] = [{ id: 'overview', title: 'Обзор' }, { id: 'mods', title: 'Моды' }, { id: 'friends', title: 'С друзьями' }, { id: 'worlds', title: 'Миры' }, { id: 'resources', title: 'Ресурсы' }, { id: 'settings', title: 'Настройки' }, { id: 'shots', title: 'Скриншоты' }]
 const GFX: { id: GfxProfile; title: string }[] = [{ id: 'low', title: 'Слабый ПК' }, { id: 'medium', title: 'Средний' }, { id: 'max', title: 'Максимум' }]
 const fmtSize = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(b / 1024))} КБ`)
 const msg = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
@@ -20,9 +22,11 @@ interface Props { inst: Instance; onBack: () => void; onNavigate: (p: PageId) =>
 /** Страница сборки: обзор, моды, миры, ресурсы, настройки, скриншоты. */
 export function InstancePage({ inst, onBack, onNavigate, onChange }: Props) {
   const { settings, save } = useSettings()
+  const { join } = usePlay()
   const [tab, setTab] = useState<Tab>('overview')
   const selected = settings.selectedInstance === inst.id
   const play = async () => { await save({ selectedInstance: inst.id, selectedVersion: inst.mc, selectedLoader: inst.loader }); onNavigate('home') }
+  const joinServer = async (address: string) => { await play(); join(inst, address) }
   return (
     <>
       <div className="i-head glass">
@@ -39,6 +43,7 @@ export function InstancePage({ inst, onBack, onNavigate, onChange }: Props) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {tab === 'overview' && <Overview inst={inst} onChange={onChange} onBack={onBack} />}
         {tab === 'mods' && <Mods inst={inst} onCatalog={async () => { await save({ selectedInstance: inst.id }); onNavigate('mods') }} />}
+        {tab === 'friends' && <Friends inst={inst} onChange={onChange} onJoin={a => void joinServer(a)} />}
         {tab === 'worlds' && <InstanceTools inst={inst} />}
         {tab === 'resources' && <Resources inst={inst} />}
         {tab === 'settings' && <InstSettings inst={inst} onChange={onChange} />}

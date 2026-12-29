@@ -66,10 +66,15 @@ export interface Instance {
   javaPath?: string
   gfx?: GfxProfile
   notes?: string
+  servers?: ServerEntry[]
   created: number
   lastPlayed: number | null
   playedMs: number
 }
+export interface ServerEntry { name: string; address: string }
+export interface ServerStatus { online: boolean; version: string; players: number; max: number; text: string; ms: number }
+/** Что внутри кода для друзей; update — имя уже установленной сборки из этого же кода. */
+export interface FriendCode { name: string; mc: string; loader: Loader; mods: number; missing: string[]; servers: ServerEntry[]; borya: boolean; update: string | null; instanceId: string | null; mcFrom: string | null }
 export type InstanceDraft = Partial<Instance> & { name: string; mc: string }
 
 export interface Account { id: string; type: 'offline' | 'microsoft'; name: string; uuid?: string; skinId?: string | null }
@@ -80,7 +85,7 @@ export interface AccountList { active: string | null; list: Account[] }
 export interface AppInfo { version: string; platform: string; dataDir: string; gameRoot: string; memTotal: number; /** В лаунчер встроен Client ID: вход через Microsoft в одну кнопку */ msBuiltin: boolean }
 
 export interface Progress { percent: number; stage: string; speed: number; files: number; filesDone: number; bytesLeft: number }
-export interface PlayRequest { instanceId: string | null; versionId: string; loader: Loader; loaderVersion?: string; repair?: boolean }
+export interface PlayRequest { instanceId: string | null; versionId: string; loader: Loader; loaderVersion?: string; repair?: boolean; /** Сразу зайти на этот сервер */ server?: string }
 export type PlayState = { state: 'install' } | { state: 'play'; installed?: string } | { state: 'update'; installed: string; latest: string }
 export interface GameState { busy: boolean; running: boolean; instanceId: string | null }
 export interface JavaEntry { id: string; path: string; managed: boolean; major: number; version: string; is64: boolean }
@@ -175,6 +180,12 @@ export interface IpcChannels {
   'drop:files': { args: [paths: string[]]; result: Result<DropResult> }
   'mods:updates': { args: [instId: string]; result: Result<{ updates: Record<string, ModUpdate> }> }
   'mods:update': { args: [instId: string, file: string, update: ModUpdate]; result: Result<{ file: string }> }
+  'servers:set': { args: [instId: string, servers: ServerEntry[]]; result: Result<{ instances: Instance[] }> }
+  'servers:ping': { args: [address: string]; result: Result<{ status: ServerStatus }> }
+  'servers:network': { args: []; result: Result<{ radmin: string | null; lan: number | null }> }
+  'friends:share': { args: [instId: string]; result: Result<{ code: string; mods: number; missing: string[] }> }
+  'friends:preview': { args: [code: string]; result: Result<FriendCode> }
+  'friends:join': { args: [code: string]; result: Result<{ instance: Instance; updated: boolean; added: number; removed: number; missing: string[]; lost: number }> }
   'worlds:list': { args: [instId: string]; result: Result<{ worlds: WorldEntry[]; backups: BackupEntry[] }> }
   'worlds:backup': { args: [instId: string, world: string]; result: Result<{ file: string }> }
   'worlds:restore': { args: [instId: string, file: string]; result: Result<{ world: string }> }

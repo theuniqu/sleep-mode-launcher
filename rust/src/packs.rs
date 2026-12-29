@@ -140,7 +140,7 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<(PathBuf, String)>) {
     }
 }
 /// Закреплённая в сборке версия загрузчика, затем установленная, затем последняя стабильная.
-fn loader_version(root: &Path, inst: &Value) -> Res<String> {
+pub fn loader_version(root: &Path, inst: &Value) -> Res<String> {
     let (loader, mc) = (st(inst, "loader"), st(inst, "mc"));
     if let Some(v) = inst["loaderVersion"].as_str() { return Ok(v.into()) }
     if let Some(v) = read_json(&loaders::mark_path(root, loader, mc)).and_then(|m| m["loaderVersion"].as_str().map(str::to_string)) { return Ok(v) }

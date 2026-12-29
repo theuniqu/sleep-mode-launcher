@@ -1,5 +1,5 @@
 //! Сборки: проверка полей, копирование, ресурсы (шейдеры, текстуры), профили графики.
-use crate::{bail, error::Res, loaders, mods::inst_dir, shared, util::{self, cores, cut, ls, memory, now_ms, safe_name, st, uuid, valid_id, write_atomic}, versions};
+use crate::{bail, error::Res, loaders, mods::inst_dir, servers, shared, util::{self, cores, cut, ls, memory, now_ms, safe_name, st, uuid, valid_id, write_atomic}, versions};
 use serde_json::{json, Map, Value};
 use std::{collections::HashSet, fs, path::Path};
 
@@ -29,6 +29,9 @@ pub fn normalize(draft: &Value, base: Option<&Value>) -> Res<Value> {
     put("jvmArgs", text("jvmArgs", 1000).map(Into::into));
     put("gfx", one_of("gfx", &["low", "medium", "max"]).map(Into::into));
     put("notes", text("notes", 300).map(Into::into));
+    let servers = servers::clean(&get("servers"))?;
+    put("servers", (!servers.is_empty()).then(|| servers.into()));
+    put("share", base.map(|b| b["share"].clone()).filter(Value::is_object)); // связь с кодом друга меняет только сам лаунчер
     Ok(o.into())
 }
 
@@ -36,7 +39,7 @@ pub fn normalize(draft: &Value, base: Option<&Value>) -> Res<Value> {
 pub fn duplicate(root: &Path, src: &Value) -> Res<Value> {
     let mut copy = src.clone();
     let id = uuid();
-    let patch = json!({ "id": id, "name": cut(&format!("{} копия", st(src, "name")), 40), "created": now_ms(), "lastPlayed": null, "playedMs": 0, "favorite": false });
+    let patch = json!({ "id": id, "name": cut(&format!("{} копия", st(src, "name")), 40), "created": now_ms(), "lastPlayed": null, "playedMs": 0, "favorite": false, "share": null });
     for (k, v) in patch.as_object().unwrap() { copy[k] = v.clone() }
     let (from, to) = (inst_dir(root, st(src, "id"))?, inst_dir(root, &id)?);
     if from.exists() { if let Err(e) = shared::clone_dir(&from, &to) { let _ = util::remove(&to); return Err(e) } }

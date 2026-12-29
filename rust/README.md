@@ -23,6 +23,7 @@ cd ../rust && cargo test && npx @tauri-apps/cli@2 build
 
 - `cargo test` — модули ядра, без игры. Несколько тестов обращаются к сети только на своём компьютере.
 - `cargo test live_launch -- --ignored --nocapture` — качает настоящий Minecraft во временную папку и ждёт главного меню. Переменные: `SML_LIVE_ROOT` (папка), `SML_LIVE` (например, `1.21.1 fabric;1.8.9 vanilla`).
+- `node rust/bench/friends.mjs <папка> <exe>` — серверы и код для друзей: два игрока со своими папками данных, моды с Modrinth.
 - `node rust/bench/migrate.mjs <данные Electron> <новая папка> <exe>` — перенос на живой программе, только с тестовыми данными.
 - `node rust/bench/pages.mjs <папка> <exe>` — открывает программу с чистыми данными, обходит разделы, делает скриншоты и проверяет каналы с настоящей сетью.
 

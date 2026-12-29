@@ -44,7 +44,7 @@ pub fn primary_file(v: &Value) -> Res<&Value> {
 #[derive(Clone, Debug)]
 pub struct File { pub name: String, pub url: String, pub sha1: String, pub size: u64 }
 impl File {
-    fn of(f: &Value) -> File { File { name: st(f, "filename").into(), url: st(f, "url").into(), sha1: st(&f["hashes"], "sha1").into(), size: f["size"].as_u64().unwrap_or(0) } }
+    pub fn of(f: &Value) -> File { File { name: st(f, "filename").into(), url: st(f, "url").into(), sha1: st(&f["hashes"], "sha1").into(), size: f["size"].as_u64().unwrap_or(0) } }
 }
 
 /// Шейдеры и ресурс-паки: один .zip под версию игры, без загрузчика и зависимостей.
@@ -87,6 +87,8 @@ fn by_ids(kind: &str, ids: &[String]) -> Res<Vec<Value>> {
     for part in ids.chunks(80) { out.extend(net::get_json(&format!("{MR}/{kind}?ids={}", jenc(json!(part))), &Cancel::default())?.as_array().cloned().unwrap_or_default()) }
     Ok(out)
 }
+/// Версии проектов по их номерам; удалённых с Modrinth в ответе не будет.
+pub fn versions_by_id(ids: &[String]) -> Res<Vec<Value>> { if ids.is_empty() { Ok(vec![]) } else { by_ids("versions", ids) } }
 fn unique<'a>(it: impl Iterator<Item = &'a str>) -> Vec<String> { let mut seen = HashSet::new(); it.filter(|x| seen.insert(*x)).map(Into::into).collect() }
 
 /// По sha1 файлов: что это за моды (названия и значки).

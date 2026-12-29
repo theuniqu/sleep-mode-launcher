@@ -16,7 +16,7 @@ const fmtSpeed = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} МБ
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
-  const { selected: current, target, state, game, progress, error, crash, label, click, cancel, clearCrash } = usePlay()
+  const { selected: current, target, state, game, progress, error, crash, label, click, join, cancel, clearCrash } = usePlay()
   const { settings } = useSettings()
   const newYear = isFestive(settings.festive) ? newYearLabel() : null
   const [skinDialog, setSkinDialog] = useState(false)
@@ -51,6 +51,7 @@ export function Home({ onNavigate }: { onNavigate: (p: PageId) => void }) {
             <button className={`btn primary glow ${game.running ? 'stop' : ''}`} onClick={click} disabled={!target || preparing}>{label}&nbsp;→</button>
             {preparing && <button className="btn" onClick={cancel}>Отмена</button>}
             {!preparing && <button className="btn" onClick={() => onNavigate('library')}>Сборки</button>}
+            {!game.busy && selected?.servers?.slice(0, 1).map(s => <button key={s.address} className="btn" title={s.address} onClick={() => join(selected, s.address)}>На сервер «{s.name}»</button>)}
           </div>
           {preparing && progress && (
             <div className="hero2-prog">

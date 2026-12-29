@@ -1,9 +1,9 @@
 // Sleep Mode Launcher на Rust. Интерфейс тот же (React), вместо главного процесса Electron — этот код.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod accounts; mod addons; mod ai; mod auth; mod backups; mod clean; mod core; mod crash; mod diag; mod discord; mod error; mod game;
+mod accounts; mod addons; mod ai; mod auth; mod backups; mod clean; mod core; mod crash; mod diag; mod discord; mod error; mod friends; mod game;
 mod install; mod instances; mod ipc; mod java; mod launch; mod loaders; mod migrate; mod modrinth; mod mods; mod net; mod packs; mod progress; mod scan;
-mod secret; mod session; mod shared; mod shots; mod skins; mod store; mod uninstall; mod update; mod util; mod versions;
+mod secret; mod servers; mod session; mod shared; mod shots; mod skins; mod store; mod uninstall; mod update; mod util; mod versions;
 
 use crate::core::{Core, Ui};
 use serde_json::{json, Value};

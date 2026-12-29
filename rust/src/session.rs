@@ -1,9 +1,9 @@
 //! Игровая сессия: одна подготовка или игра за раз, прогресс и статусы в интерфейс, учёт времени игры.
-use crate::{accounts, addons, backups, bail, core::Core, crash, error::{Error, Res}, game::{self, Play}, instances, launch, mods, net::Cancel, progress::Tracker, store::SKINS, util::{cores, now_ms, st, valid_id}};
+use crate::{accounts, addons, backups, bail, core::Core, crash, error::{Error, Res}, game::{self, Play}, instances, launch, mods, net::Cancel, progress::Tracker, servers, store::SKINS, util::{cores, now_ms, st, valid_id}};
 use serde_json::{json, Value};
-use std::{collections::VecDeque, fs, process::Child, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::Duration};
+use std::{collections::VecDeque, fs, process::Child, sync::{atomic::{AtomicBool, AtomicU16, Ordering}, Arc, Mutex}, time::Duration};
 
-struct Job { cancel: Cancel, instance: Option<String>, child: Mutex<Option<Child>>, running: AtomicBool, stopped: AtomicBool }
+struct Job { cancel: Cancel, instance: Option<String>, child: Mutex<Option<Child>>, running: AtomicBool, stopped: AtomicBool, lan: AtomicU16 }
 
 #[derive(Default)]
 pub struct Session { job: Mutex<Option<Arc<Job>>> }
@@ -13,7 +13,7 @@ impl Session {
     fn begin(&self, instance: Option<String>) -> Res<Arc<Job>> {
         let mut j = self.job.lock().unwrap_or_else(|e| e.into_inner());
         if j.is_some() { bail!("Уже идёт подготовка или игра запущена") }
-        Ok(j.insert(Arc::new(Job { cancel: Cancel::default(), instance, child: Mutex::default(), running: false.into(), stopped: false.into() })).clone())
+        Ok(j.insert(Arc::new(Job { cancel: Cancel::default(), instance, child: Mutex::default(), running: false.into(), stopped: false.into(), lan: 0.into() })).clone())
     }
     fn end(&self) { *self.job.lock().unwrap_or_else(|e| e.into_inner()) = None }
 
@@ -21,6 +21,8 @@ impl Session {
         let j = self.current();
         json!({ "busy": j.is_some(), "running": j.as_ref().is_some_and(|j| j.running.load(Ordering::Relaxed)), "instanceId": j.and_then(|j| j.instance.clone()) })
     }
+    /// Порт мира, который игрок открыл для сети.
+    pub fn lan(&self) -> Option<u16> { self.current().map(|j| j.lan.load(Ordering::Relaxed)).filter(|p| *p > 0) }
     pub fn is_running(&self, id: Option<&str>) -> bool {
         self.current().is_some_and(|j| j.running.load(Ordering::Relaxed) && id.is_none_or(|id| j.instance.as_deref() == Some(id)))
     }
@@ -39,7 +41,8 @@ impl Session {
 fn request(req: &Value, repair: bool) -> Res<Play> {
     let id = req["instanceId"].as_str();
     if let Some(i) = id { valid_id(i)?; }
-    Ok(Play { version: st(req, "versionId").into(), loader: req["loader"].as_str().unwrap_or("vanilla").into(), loader_version: req["loaderVersion"].as_str().map(Into::into), instance: id.map(Into::into), repair: repair || req["repair"] == true, ..Default::default() })
+    let server = match req["server"].as_str() { Some(s) => { let (h, p) = servers::parse(s)?; Some(servers::text(&h, p)) } None => None };
+    Ok(Play { server, version: st(req, "versionId").into(), loader: req["loader"].as_str().unwrap_or("vanilla").into(), loader_version: req["loaderVersion"].as_str().map(Into::into), instance: id.map(Into::into), repair: repair || req["repair"] == true, ..Default::default() })
 }
 /// Паника внутри подготовки не должна навсегда оставить лаунчер «занятым».
 fn guarded<T>(f: impl FnOnce() -> Res<T>) -> Res<T> { std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| Err("Внутренняя ошибка лаунчера".into())) }
@@ -94,8 +97,9 @@ fn run(core: &Arc<Core>, job: &Arc<Job>, mut p: Play, started: u64) -> Res<u32> 
 
     let tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
     let on_line: Arc<dyn Fn(&str) + Send + Sync> = {
-        let (core, tail) = (core.clone(), tail.clone());
+        let (core, tail, job) = (core.clone(), tail.clone(), job.clone());
         Arc::new(move |l| {
+            if let Some(p) = servers::lan_port(l) { job.lan.store(p, Ordering::Relaxed) }
             { let mut t = tail.lock().unwrap(); t.push_back(l.into()); if t.len() > 60 { t.pop_front(); } }
             core.presence.line(&core.store, l);
         })

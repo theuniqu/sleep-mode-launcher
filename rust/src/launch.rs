@@ -1,5 +1,5 @@
 //! Команда запуска и процесс игры.
-use crate::{bail, error::Res, install::{self, rule_ok, Native}, re, util::{arr, dashed, hidden, read_json, st}, versions::jar_path};
+use crate::{servers, bail, error::Res, install::{self, rule_ok, Native}, re, util::{arr, dashed, hidden, read_json, st}, versions::jar_path};
 use md5::{Digest, Md5};
 use serde_json::Value;
 use std::{fs, io::{BufRead, BufReader, Read}, path::{Path, PathBuf}, process::{Child, Stdio}, sync::Arc, thread::JoinHandle};
@@ -8,7 +8,7 @@ use std::{fs, io::{BufRead, BufReader, Read}, path::{Path, PathBuf}, process::{C
 #[derive(Clone)]
 pub struct Auth { pub uuid: String, pub token: String }
 
-pub struct Options { pub username: String, pub java: PathBuf, pub game_dir: PathBuf, pub ram_mb: u64, pub jvm: Vec<String>, pub auth: Option<Auth>, pub demo: bool }
+pub struct Options { pub username: String, pub java: PathBuf, pub game_dir: PathBuf, pub ram_mb: u64, pub jvm: Vec<String>, pub auth: Option<Auth>, pub demo: bool, pub server: Option<String> }
 pub struct Cmd { pub java: PathBuf, pub args: Vec<String>, pub cwd: PathBuf }
 
 /// UUID игрока без лицензии: так его считает сам Minecraft.
@@ -72,19 +72,27 @@ pub fn build(root: &Path, vj: &Value, o: Options) -> Res<Cmd> {
             "auth_uuid" => uuid.clone(), "auth_access_token" | "auth_session" => token.clone(), "clientid" | "auth_xuid" => "0".into(), "user_type" => kind.into(), "user_properties" => "{}".into(),
             "version_type" => vj["type"].as_str().unwrap_or("release").into(), "natives_directory" => s(&natives), "launcher_name" => "SleepModeLauncher".into(), "launcher_version" => env!("CARGO_PKG_VERSION").into(),
             "classpath" => cp.clone(), "classpath_separator" => ";".into(), "library_directory" => s(&root.join("libraries")), "game_assets" => s(&game_assets),
+            "quickPlayMultiplayer" => o.server.clone()?,
             "resolution_width" => "854".into(), "resolution_height" => "480".into(),
             _ => return None,
         })
     };
     let sub = |x: &String| re!(r"\$\{(\w+)\}").replace_all(x, |c: &regex::Captures| var(&c[1]).unwrap_or_else(|| c[0].to_string())).into_owned();
 
-    let feats: &[&str] = if o.demo { &["is_demo_user"] } else { &[] };
+    let mut feats = vec![];
+    if o.demo { feats.push("is_demo_user") }
+    if o.server.is_some() { feats.push("is_quick_play_multiplayer") }
+    let feats = feats.as_slice();
     let modern = vj["arguments"].is_object();
     let mut jvm = if modern { flat(arr(&vj["arguments"], "jvm"), feats) } else { vec![] };
     if !jvm.iter().any(|a| a.contains("java.library.path")) { jvm.insert(0, "-Djava.library.path=${natives_directory}".into()) }
     if !jvm.iter().any(|a| a.contains("${classpath}")) { jvm.extend(["-cp".into(), "${classpath}".into()]) }
     let mut game: Vec<String> = if modern { flat(arr(&vj["arguments"], "game"), feats) } else { st(vj, "minecraftArguments").split_whitespace().map(str::to_string).collect() };
     if o.demo && !game.iter().any(|a| a == "--demo") { game.push("--demo".into()) }
+    if let Some(s) = o.server.as_ref().filter(|_| !game.iter().any(|a| a.contains("${quickPlayMultiplayer}"))) {
+        let (host, port) = servers::direct(s)?; // до 1.20 игра сама не узнаёт порт хостинга
+        game.extend(["--server".into(), host, "--port".into(), port.to_string()]);
+    }
     let main = st(vj, "mainClass");
     if main.is_empty() { bail!("В файле версии нет главного класса: проверьте файлы игры") }
 
@@ -118,7 +126,7 @@ mod tests {
     use crate::util::temp;
     use serde_json::json;
 
-    fn opts(dir: &Path) -> Options { Options { username: "Notch".into(), java: "java".into(), game_dir: dir.join("game"), ram_mb: 3072, jvm: vec!["-XX:+UseG1GC".into()], auth: None, demo: false } }
+    fn opts(dir: &Path) -> Options { Options { username: "Notch".into(), java: "java".into(), game_dir: dir.join("game"), ram_mb: 3072, jvm: vec!["-XX:+UseG1GC".into()], auth: None, demo: false, server: None } }
 
     #[test]
     fn uuid_matches_minecraft() { assert_eq!(offline_uuid("Notch"), "b50ad385-829d-3141-a216-7e7d7539ba7f") }
@@ -128,7 +136,10 @@ mod tests {
         let r = temp("launch");
         let vj = json!({ "id": "fabric-1.21", "_base": "1.21", "mainClass": "Knot", "assetIndex": { "id": "17" }, "libraries": [],
             "arguments": { "jvm": ["-Djava.library.path=${natives_directory}", "-cp", "${classpath}"], "game": ["--username", "${auth_player_name}", "--uuid", "${auth_uuid}", "--version", "${version_name}", "${unknown}",
-                { "rules": [{ "action": "allow", "features": { "is_demo_user": true } }], "value": "--demo" }] } });
+                { "rules": [{ "action": "allow", "features": { "is_demo_user": true } }], "value": "--demo" },
+                { "rules": [{ "action": "allow", "features": { "is_quick_play_multiplayer": true } }], "value": ["--quickPlayMultiplayer", "${quickPlayMultiplayer}"] }] } });
+        let c = build(&r, &vj, Options { server: Some("a.aternos.me".into()), ..opts(&r) }).unwrap();
+        assert_eq!(c.args[c.args.len() - 2..], ["--quickPlayMultiplayer", "a.aternos.me"]);
         let c = build(&r, &vj, opts(&r)).unwrap();
         assert_eq!(c.args[..3], ["-Xmx3072M", "-Xms512M", "-XX:+UseG1GC"]);
         let at = c.args.iter().position(|a| a == "Knot").unwrap();
@@ -145,6 +156,8 @@ mod tests {
         let c = build(&r, &vj, o).unwrap();
         assert!(c.args.iter().any(|a| a == "-cp") && c.args.iter().any(|a| a.starts_with("-Djava.library.path=")));
         assert_eq!(c.args[c.args.len() - 4..], ["--username", "Notch", "--accessToken", "t"]);
+        let c = build(&r, &vj, Options { server: Some("26.1.2.3:5000".into()), ..opts(&r) }).unwrap();
+        assert_eq!(c.args[c.args.len() - 4..], ["--server", "26.1.2.3", "--port", "5000"]);
         fs::remove_dir_all(r).unwrap();
     }
 }

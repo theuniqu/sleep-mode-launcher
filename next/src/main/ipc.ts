@@ -112,6 +112,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
   }
   const skinList = () => store.skins.read()
   const thumbs = new Map<string, string>()
+  const onlyRust = () => ({ ok: false as const, error: 'Доступно в новой версии лаунчера' })
   const handlers: Handlers = {
     'diag:run': () => guard(async () => ({ items: await diag.run(store.gameRoot(), store.instances.read().map(i => ({ id: i.id, name: i.name, mc: i.mc, loader: i.loader }))) })),
     'clean:scan': () => guard(async () => ({ scan: await clean.scan(store.gameRoot(), cleanTargets()) })),
@@ -228,6 +229,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
     'modswitch:remove': (id) => guard(async () => { const inst = instOf(validId(id)); modSwitch.remove(store.gameRoot(), inst); return { status: modSwitch.status(store.gameRoot(), inst) } }),
     'skinmod:remove': (id) => guard(async () => { const inst = instOf(validId(id)); skinmod.remove(store.gameRoot(), inst); return { status: skinmod.status(store.gameRoot(), inst) } }),
     'share:scan': () => guard(async () => ({ scan: await shared.scan(store.gameRoot()) })),
+    // игра с друзьями сделана только в версии на Rust
+    'servers:set': () => onlyRust(), 'servers:ping': () => onlyRust(), 'servers:network': () => onlyRust(),
+    'friends:share': () => onlyRust(), 'friends:preview': () => onlyRust(), 'friends:join': () => onlyRust(),
     'share:run': () => guard(async () => shared.share(store.gameRoot())),
     'mods:scan': (id) => guard(async () => { validId(id); return { rows: await modscan.scan(store.gameRoot(), id, (done, total) => send('mods:scanProgress', { instanceId: id, done, total })) } }),
     'mods:deps': (id) => guard(async () => ({ deps: await moddeps.deps(store.gameRoot(), validId(id)) })),
