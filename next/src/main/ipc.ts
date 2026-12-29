@@ -33,6 +33,9 @@ import { fetchSkinByNick, parseSkinPng } from './engine/skins'
 import path from 'node:path'
 import { startUninstall } from './uninstall'
 import sleepFx from './bundled/sleepfx.mrpack?asset'
+import { spawn as spawnWorkshop } from 'node:child_process'
+import * as workshopJava from './engine/java'
+import workshopJar from './bundled/houseguide-workshop.jar?asset'
 import houseGuideFabric from './bundled/houseguide-fabric.mrpack?asset'
 import houseGuideForge from './bundled/houseguide-forge.mrpack?asset'
 import sleepAtmosphere from './bundled/sleep-atmosphere.mrpack?asset'
@@ -175,6 +178,25 @@ export function registerIpc(getWindow: () => BrowserWindow | null, quit: () => v
       return importPack(packs.inspectPack(file), path.basename(file).replace(/\.(mrpack|zip)$/i, ''))
     }),
     // Авторские сборки лежат внутри лаунчера: ставятся одной кнопкой на странице «Авторские проекты»
+    'houseguide:open': mc => guard(async () => {
+      if (!/^[A-Za-z0-9_][A-Za-z0-9_.+ \-]{0,79}$/.test(mc)) throw new Error('Недопустимая версия')
+      const root = store.gameRoot()
+      const java = (await workshopJava.listInstalled(root)).find(j => j.major >= 8)
+        ?? (await workshopJava.listSystem()).find(j => j.major >= 8) ?? await workshopJava.install(root, 21)
+      const bytes = fs.readFileSync(workshopJar)
+      const dir = path.join(root, 'cache', 'houseguide')
+      fs.mkdirSync(dir, { recursive: true })
+      const jar = path.join(dir, crypto.createHash('sha256').update(bytes).digest('hex') + '.jar')
+      if (!fs.existsSync(jar) || !bytes.equals(fs.readFileSync(jar))) fs.writeFileSync(jar, bytes)
+      const child = spawnWorkshop(java.path, ['-Xmx512m', '-jar', jar, mc], { windowsHide: true, stdio: 'ignore' })
+      await new Promise<void>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('exit', () => reject(new Error('Не удалось открыть мастерскую HouseGuide')))
+        setTimeout(resolve, 650)
+      })
+      child.unref()
+      return { started: true }
+    }),
     'packs:author': (name, updateId) => guard(async () => {
       const AUTHOR: Record<string, { file: string; icon: string }> = {
         'HouseGuide Fabric 1.21.1': { file: houseGuideFabric, icon: 'houseguide' },

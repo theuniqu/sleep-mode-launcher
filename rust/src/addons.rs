@@ -84,6 +84,29 @@ impl Bundled {
 }
 
 /// Авторские сборки внутри лаунчера: (файл, значок).
+pub fn open_workshop(root: &Path, mc: &str) -> Res<()> {
+    use sha2::{Digest, Sha256};
+    let mc = crate::versions::valid(mc)?;
+    const JAR: &[u8] = include_bytes!("../../next/src/main/bundled/houseguide-workshop.jar");
+    let file = root.join("cache/houseguide").join(format!("{:x}.jar", Sha256::digest(JAR)));
+    if fs::read(&file).as_deref().ok() != Some(JAR) {
+        util::write_atomic(&file, JAR)?;
+    }
+    let runtime = crate::java::installed(root).into_iter().filter(|j| j.major >= 8).max_by_key(|j| j.major)
+        .or_else(|| crate::java::system().into_iter().filter(|j| j.major >= 8).max_by_key(|j| j.major));
+    let java = match runtime {
+        Some(j) => j,
+        None => crate::java::install(root, 21, &crate::progress::Tracker::new(Box::new(|_| {})), &Cancel::default())?,
+    };
+    let mut child = util::hidden(java.path).args(["-Xmx512m", "-jar"]).arg(file).arg(mc).spawn()?;
+    std::thread::sleep(std::time::Duration::from_millis(650));
+    if let Some(status) = child.try_wait()? {
+        bail!("Не удалось открыть мастерскую HouseGuide ({status})")
+    }
+    std::thread::spawn(move || { let _ = child.wait(); });
+    Ok(())
+}
+
 pub fn author_pack(name: &str) -> Res<(&'static [u8], &'static str)> {
     match name {
         "HouseGuide Fabric 1.21.1" => Ok((include_bytes!("../../next/src/main/bundled/houseguide-fabric.mrpack"), "houseguide")),

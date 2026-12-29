@@ -8,6 +8,12 @@ export const kindOf = (c: ChangelogEntry): ChangeKind => (c.added.length ? 'adde
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '4.0.3', date: '2026-12-29',
+    added: ['В HouseGuide можно выбрать версию Minecraft и открыть отдельную мастерскую с 3D-моделью, картой слоёв и списком материалов.'],
+    improved: ['Фильтр «С модом» показывает сборки с игровой голограммой для Fabric 1.21.1 и Forge 1.12.2.'],
+    fixed: ['Сборки HouseGuide сохраняют свою иконку в библиотеке.'],
+  },
+  {
     version: '4.0.2', date: '2026-12-29',
     added: ['HouseGuide в «Авторских проектах» доступен для Fabric 1.21.1 и Forge 1.12.2. Мастерская открывается клавишей H.'],
     improved: [],

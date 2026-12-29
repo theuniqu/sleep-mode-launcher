@@ -7,7 +7,7 @@ import type { GfxProfile, Instance, InstanceDraft, Loader, ResEntry } from '@sha
 
 export const LOADERS: Loader[] = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge']
 export const COVERS = ['night', 'dawn', 'nether', 'end', 'deep', 'taiga']
-export const ICONS = ['cube', 'moon', 'pickaxe', 'sword', 'gem', 'leaf', 'flame', 'bolt', 'star', 'heart', 'mountain', 'compass', 'wave', 'crown', 'rocket', 'tree', 'forest', 'trail']
+export const ICONS = ['cube', 'moon', 'pickaxe', 'sword', 'gem', 'leaf', 'flame', 'bolt', 'star', 'heart', 'mountain', 'compass', 'wave', 'crown', 'rocket', 'tree', 'forest', 'trail', 'houseguide']
 const ID_RE = /^[\w-]{1,64}$/
 const FILE_RE = /^[^\\/:*?"<>|]+$/
 

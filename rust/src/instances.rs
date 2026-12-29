@@ -4,7 +4,7 @@ use serde_json::{json, Map, Value};
 use std::{collections::HashSet, fs, path::Path};
 
 const COVERS: [&str; 6] = ["night", "dawn", "nether", "end", "deep", "taiga"];
-const ICONS: [&str; 18] = ["cube", "moon", "pickaxe", "sword", "gem", "leaf", "flame", "bolt", "star", "heart", "mountain", "compass", "wave", "crown", "rocket", "tree", "forest", "trail"];
+const ICONS: [&str; 19] = ["cube", "moon", "pickaxe", "sword", "gem", "leaf", "flame", "bolt", "star", "heart", "mountain", "compass", "wave", "crown", "rocket", "tree", "forest", "trail", "houseguide"];
 
 /// Черновик поверх существующей сборки (или новая). null в черновике сбрасывает поле; лишние поля отбрасываются.
 pub fn normalize(draft: &Value, base: Option<&Value>) -> Res<Value> {

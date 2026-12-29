@@ -191,6 +191,7 @@ export interface IpcChannels {
   'worlds:restore': { args: [instId: string, file: string]; result: Result<{ world: string }> }
   'worlds:deleteBackup': { args: [instId: string, file: string]; result: Result<{ removed: true }> }
   'packs:import': { args: []; result: Result<PackImportResult> }
+  'houseguide:open': { args: [mc: string]; result: Result<{ started: boolean }> }
   'packs:author': { args: [name: string, updateId?: string]; result: Result<PackImportResult> }
   'packs:install': { args: [projectId: string]; result: Result<PackImportResult> }
   'packs:export': { args: [instId: string, opts: ExportOptions]; result: Result<PackExportResult> }

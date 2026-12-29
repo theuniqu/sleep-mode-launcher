@@ -158,6 +158,10 @@ fn route(core: &Arc<Core>, channel: &str, args: &[Value]) -> Res<Value> {
 
         /* ---------- готовые сборки ---------- */
         "packs:import" => { let Some(f) = core.ui.pick_pack() else { bail!("Отменено") }; import(core, packs::open(&f)?, &stem(&f), Value::Null)? }
+        "houseguide:open" => {
+            addons::open_workshop(&root, text(0))?;
+            json!({ "started": true })
+        }
         "packs:author" => {
             let (bytes, icon) = addons::author_pack(text(0))?;
             if !text(1).is_empty() {

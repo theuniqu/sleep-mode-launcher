@@ -1,4 +1,5 @@
 // Обложки и иконки сборок: файлы лежат в assets и подключаются сборщиком (с хэшами в имени).
+import { HOUSEGUIDE } from '@shared/houseguide'
 import type { Instance, Loader } from '@shared/ipc'
 
 const covers = import.meta.glob('./assets/covers/*.thumb.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
@@ -38,8 +39,4 @@ export function playtime(ms: number): string {
 }
 
 /** Авторские сборки: они живут на своей странице и не показываются на главной. */
-export const HOUSEGUIDE = [
-  { name: 'HouseGuide Fabric 1.21.1', mc: '1.21.1', loader: 'fabric' },
-  { name: 'HouseGuide Forge 1.12.2', mc: '1.12.2', loader: 'forge' }
-] as const
 export const AUTHOR_NAMES = [...HOUSEGUIDE.map(p => p.name), 'SleepFX', 'Sleep Atmosphere', 'Sleep Adventures']
