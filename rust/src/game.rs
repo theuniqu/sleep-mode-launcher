@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 pub struct Play {
     pub version: String, pub loader: String, pub loader_version: Option<String>, pub instance: Option<String>,
     pub username: String, pub auth: Option<Auth>, pub ram_mb: Option<u64>, pub java_path: Option<PathBuf>, pub jvm: Vec<String>,
+    pub disable_menu: bool,
     pub repair: bool, pub demo: bool,
     /// Сервер, на который игра зайдёт сразу после запуска.
     pub server: Option<String>,
@@ -91,7 +92,10 @@ pub fn resolve_ram(asked: Option<u64>, rec: &Recommend, is64: bool) -> Ram {
 pub fn command(root: &Path, p: &Play, prep: &Prepared) -> Res<(launch::Cmd, Ram)> {
     let ram = resolve_ram(p.ram_mb, &prep.rec, prep.java.is64);
     // свои флаги заменяют рекомендуемые, иначе конфликтуют сборщики мусора
-    let jvm = if p.jvm.is_empty() { prep.rec.jvm.clone() } else { p.jvm.clone() };
+    let mut jvm = if p.jvm.is_empty() { prep.rec.jvm.clone() } else { p.jvm.clone() };
+    if let Err(e) = crate::menu::prepare(root, &dir_of(root, p.instance.as_deref()), p, &mut jvm) {
+        eprintln!("Sleep Mode menu skipped: {e}");
+    }
     let cmd = launch::build(root, &prep.vj, launch::Options { username: p.username.clone(), java: prep.java.path.clone(), game_dir: dir_of(root, p.instance.as_deref()), ram_mb: ram.mb, jvm, auth: p.auth.clone(), demo: p.demo, server: p.server.clone() })?;
     Ok((cmd, ram))
 }

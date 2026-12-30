@@ -90,6 +90,9 @@ export function SettingsPage() {
         <div className="row"><div><b>Папка данных игры</b><span className="hint" style={fieldError.gameDir ? { color: '#ff8a82' } : undefined}>{fieldError.gameDir || `Версии, библиотеки, сборки и миры. Сейчас: ${gameRoot || '…'}. Изменение вступает в силу сразу, файлы не переносятся`}</span></div>
           <input className="field" style={{ width: 260 }} placeholder="по умолчанию" defaultValue={s.gameDir} onBlur={e => { if (e.target.value.trim() !== s.gameDir) commit('gameDir', e.target.value) }} />
         </div>
+        <div className="row"><div><b>Главное меню Sleep Mode</b><span className="hint">Зимняя тема для сборок с ресурспаками. В Fabric 1.21.1, 26.3, 26.4 и 26.4.1 также меняет расположение кнопок и экран загрузки. Применяется при запуске игры.</span></div>
+          <label className="switch"><input type="checkbox" checked={s.sleepMenu !== false} onChange={e => void save({ sleepMenu: e.target.checked })} /><i /></label>
+        </div>
         <div className="row"><div><b>Мод скинов в новых сборках</b><span className="hint">В новые и импортированные сборки с Fabric, Forge, NeoForge или Quilt автоматически ставится мод скинов по сети (можно убрать в сборке)</span></div>
           <label className="switch"><input type="checkbox" checked={s.autoSkinMod} onChange={e => void save({ autoSkinMod: e.target.checked })} /><i /></label>
         </div>

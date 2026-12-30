@@ -76,6 +76,7 @@ pub fn play(core: &Arc<Core>, req: &Value) -> Res<u32> {
 
 fn run(core: &Arc<Core>, job: &Arc<Job>, mut p: Play, started: u64) -> Res<u32> {
     let (s, root) = (core.store.settings(), core.store.game_root());
+    p.disable_menu = s["sleepMenu"] == false;
     let inst = match &p.instance { Some(id) => core.store.instance(id)?, None => Value::Null };
     if s["autoBoost"] == true && inst.is_object() && instances::boost_if_weak(&root, &inst) {
         core.store.patch_instance(st(&inst, "id"), json!({ "gfx": "low" }))?;

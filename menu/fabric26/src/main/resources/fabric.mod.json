@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "sleep_mode_menu",
+  "version": "1.0",
+  "name": "Sleep Mode Menu",
+  "environment": "client",
+  "mixins": [
+    "sleep_menu.json"
+  ],
+  "depends": {
+    "minecraft": "26.3"
+  }
+}

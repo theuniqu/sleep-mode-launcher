@@ -19,6 +19,7 @@
   "autoBackup": true,
   "autoBoost": true,
   "autoSkinMod": true,
+  "sleepMenu": true,
   "backupKeep": 5,
   "animations": true,
   "lowPower": "auto",

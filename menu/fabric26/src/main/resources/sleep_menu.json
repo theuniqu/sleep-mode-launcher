@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "mode.sleep",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "Home",
+    "Loading"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

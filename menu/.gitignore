@@ -1,0 +1,9 @@
+**/.gradle/
+**/build/
+**/run/
+**/qa-run/
+/*.log
+/21.txt
+/21api.txt
+/26.txt
+/26api.txt
