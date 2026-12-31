@@ -1,6 +1,6 @@
 [package]
 name = "sleep-mode-launcher"
-version = "4.0.3"
+version = "4.0.4"
 edition = "2021"
 description = "Sleep Mode Launcher на Rust (Tauri)"
 
