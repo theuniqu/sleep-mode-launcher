@@ -23,7 +23,7 @@ fn choose_java(root: &Path, p: &Play, need: u32, t: &Tracker, cancel: &Cancel) -
         if !java::compatible(j.major, need) { bail!("Для Minecraft {} нужна Java {need}{}, указана {}", p.version, if need <= 8 { "" } else { "+" }, j.major) }
         return Ok(j);
     }
-    let exact = matches!(p.loader.as_str(), "forge" | "neoforge");
+    let exact = matches!(p.loader.as_str(), "forge" | "neoforge" | "quilt");
     match java::pick(&java::installed(root), need, exact) { Some(j) => Ok(j), None => java::install(root, need, t, cancel) }
 }
 

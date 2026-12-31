@@ -7,8 +7,6 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,17 +22,6 @@ abstract class Home extends Screen {
     @Unique private boolean sleep$ready;
     @Unique private static final Identifier sleep$scene=Identifier.withDefaultNamespace("textures/gui/title/background/panorama_overlay.png");
     @Unique private static final Identifier sleep$logo=Identifier.withDefaultNamespace("textures/gui/title/minecraft.png");
-
-    @Unique private boolean sleep$hasWorlds(){
-        Path root=minecraft.getLevelSource().getBaseDir();
-        if(!Files.isDirectory(root))return false;
-        try(var folders=Files.list(root)){
-            return folders.anyMatch(f->Files.isRegularFile(f.resolve("level.dat"))||
-                Files.isRegularFile(f.resolve("level.dat_old")));
-        }catch(java.io.IOException|java.io.UncheckedIOException|SecurityException ex){
-            return true;
-        }
-    }
 
     @Unique private static AbstractWidget sleep$find(ArrayList<AbstractWidget> buttons,String key){
         String original=Component.translatable(key).getString();
@@ -58,9 +45,8 @@ abstract class Home extends Screen {
         AbstractWidget online=sleep$find(buttons,"menu.multiplayer");
         AbstractWidget realms=sleep$find(buttons,"menu.online");
         if(worlds!=null&&online!=null){
-            boolean saved=sleep$hasWorlds();
-            int rows=buttons.size()-(saved?0:1)+(realms==null?1:0);
-            if(height<89+rows*21)return;
+            int rows=buttons.size()+(realms==null?1:0);
+            if(height<74+rows*20)return;
             buttons.remove(worlds);
             buttons.remove(online);
             if(realms!=null){
@@ -69,10 +55,8 @@ abstract class Home extends Screen {
                 realms.setWidth(55);
                 realms.setX(width-71-tools.size()*24);realms.setY(height-39);
             }
-            if(saved){
-                worlds.setMessage(Component.literal("МОИ МИРЫ"));
-                buttons.add(0,worlds);
-            }else removeWidget(worlds);
+            worlds.setMessage(Component.literal("МОИ МИРЫ"));
+            buttons.add(0,worlds);
             online.setMessage(Component.literal("ИГРАТЬ ПО СЕТИ"));
             buttons.add(0,online);
             AbstractWidget create=addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("СОЗДАТЬ НОВЫЙ МИР"),
@@ -81,8 +65,8 @@ abstract class Home extends Screen {
         }
         sleep$left=Math.max(14,width/14);
         sleep$width=Math.min(182,Math.max(125,width/3));
-        int gap=Math.min(26,(height-89)/buttons.size());
-        if(gap<21)return;
+        int gap=Math.min(26,(height-74)/buttons.size());
+        if(gap<20)return;
         sleep$top=(height-buttons.size()*gap)/2+18;
         int y=sleep$top;
         for(AbstractWidget b:buttons){

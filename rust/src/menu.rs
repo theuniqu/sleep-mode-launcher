@@ -100,11 +100,64 @@ fn options(text:&str, selected:Option<&str>) -> Res<String> {
     Ok(result)
 }
 
+// Java 1.0–1.5 uses a single texture pack and the legacy title/ paths.
+fn classic(dir: &Path, old: &str, enabled: bool) -> Res<()> {
+    let line = old.lines().find(|line| line.starts_with("skin:"));
+    if let Some(value) = line {
+        let skin = value[5..].trim();
+        if !skin.is_empty() && skin != "Default" && skin != FILE { return Ok(()) }
+    }
+    if enabled {
+        let mut src = ZipArchive::new(Cursor::new(TEXTURES))?;
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let opt = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("pack.txt", opt)?;
+        zip.write_all(b"Sleep Mode / Nightfall\nWinter title screen\n")?;
+        zip.start_file("title/mclogo.png", opt)?;
+        std::io::copy(&mut src.by_name("legacy.png")?, &mut zip)?;
+        for i in 0..6 {
+            zip.start_file(format!("title/bg/panorama{i}.png"), opt)?;
+            std::io::copy(&mut src.by_name(&format!("panorama_{i}.png"))?, &mut zip)?;
+        }
+        let bytes = zip.finish()?.into_inner();
+        let path = dir.join("texturepacks").join(FILE);
+        if fs::read(&path).ok().as_ref()!=Some(&bytes) {write_atomic(&path,&bytes)?;}
+    } else if line.and_then(|v|v.strip_prefix("skin:")) != Some(FILE) {return Ok(())}
+    let selection = format!("skin:{}", if enabled { FILE } else { "Default" });
+    let text = match line {
+        Some(prev) => old.replacen(prev,&selection,1),
+        None => format!("{}{}{}\n",old,if old.is_empty()||old.ends_with('\n'){""}else{"\n"},selection),
+    };
+    if text != old {write_atomic(&dir.join("options.txt"),text.as_bytes())?;}
+    Ok(())
+}
+
+fn universal(root:&Path,mc:&str,jvm:&mut Vec<String>)->Res<()> {
+    // All three files ship in the launcher. Keep ASM outside the game's own class loader.
+    let bundle: [(&str,&[u8]);3]=[
+        ("nightfall-agent.jar",include_bytes!("../../menu/universal/nightfall-agent.jar")),
+        ("nightfall-classes.jar",include_bytes!("../../menu/universal/nightfall-classes.jar")),
+        ("nightfall-runtime.jar",include_bytes!("../../menu/universal/nightfall-runtime.jar")),
+    ];
+    let dir=root.join("cache/sleep-menu/universal");
+    for (name,data) in bundle {
+        let path=dir.join(name);
+        if fs::read(&path).as_deref().ok()!=Some(data) {write_atomic(&path,data)?;}
+    }
+    let adapter=dir.join("nightfall-agent.jar");
+    jvm.push(format!("-javaagent:{}={mc}",adapter.display()));
+    Ok(())
+}
+
 pub fn prepare(root:&Path,dir:&Path,p:&Play,jvm:&mut Vec<String>)->Res<()> {
     let file=dir.join("options.txt");
     let old=match fs::read_to_string(&file){
         Ok(t)=>t,Err(e) if e.kind()==std::io::ErrorKind::NotFound=>String::new(),Err(e)=>return Err(e.into())
     };
+    if p.version.strip_prefix("1.").and_then(|v|v.split('.').next()?.parse::<u32>().ok()).is_some_and(|n|n<6) {
+        if !p.disable_menu {universal(root,&p.version,jvm)?;}
+        return classic(dir,&old,!p.disable_menu)
+    }
     let path=dir.join("resourcepacks").join(FILE);
     if p.disable_menu {
         if old.contains(FILE){
@@ -113,23 +166,23 @@ pub fn prepare(root:&Path,dir:&Path,p:&Play,jvm:&mut Vec<String>)->Res<()> {
         }
         return Ok(())
     }
-    let Some((major,minor))=format(root,&p.version).or_else(||legacy(&p.version)) else{return Ok(())};
+    let Some((major,minor))=format(root,&p.version).or_else(||legacy(&p.version)) else{return universal(root,&p.version,jvm)};
     let id=if major<4{FILE.to_string()}else{format!("file/{FILE}")};
     let next=options(&old,Some(&id))?;
     let bytes=pack(major,minor)?;
     if fs::read(&path).ok().as_ref()!=Some(&bytes){write_atomic(&path,&bytes)?;}
     if next!=old{write_atomic(&file,next.as_bytes())?;}
-    if p.loader!="fabric" || jvm.iter().any(|a|a.starts_with("-Dfabric.addMods=")){return Ok(())}
+    if p.loader!="fabric" || jvm.iter().any(|a|a.starts_with("-Dfabric.addMods=")){return universal(root,&p.version,jvm)}
     let module: &[u8]=match p.version.as_str(){
         "1.21.1"=>include_bytes!("../../menu/21.jar"),
         "26.3"=>include_bytes!("../../menu/26.jar"),
         "26.4"|"26.4.1"=>include_bytes!("../../menu/264.jar"),
-        _=>return Ok(())
+        _=>return universal(root,&p.version,jvm)
     };
     let mods=dir.join("mods");
     if crate::util::ls(&mods).iter().any(|name|{
         let n=name.to_ascii_lowercase();
-        n.ends_with(".jar") && ["fancymenu","custommainmenu","sleep-menu","sleep_mode_menu"].iter().any(|k|n.contains(k))
+        n.ends_with(".jar") && ["sleep-menu","sleep_mode_menu"].iter().any(|k|n.contains(k))
     }) {return Ok(())}
     let jar=root.join("cache/sleep-menu").join(format!("nightfall-{}.jar",p.version));
     if fs::read(&jar).as_deref().ok()!=Some(module){write_atomic(&jar,module)?;}
@@ -147,6 +200,29 @@ mod tests{
         assert_eq!(options(&enabled,Some(&id)).unwrap(),enabled);
         assert_eq!(options(&enabled,None).unwrap(),old);
         assert!(options("resourcePacks:broken",Some(FILE)).is_err());
+    }
+    #[test]
+    fn menu_routes() {
+        let tmp = std::env::temp_dir().join(format!("nightfall-test-{}",crate::util::short_id()));
+        let dir = tmp.join("profile");
+        for loader in crate::loaders::ALL {
+            for mc in ["1.0", "1.5.2", "1.12.2", "1.16.5", "1.20.1", "1.21.1", "26.4.1"] {
+                let mut p=Play { version:mc.into(), loader:loader.into(), ..Default::default() };
+                let mut flags=Vec::new();
+                prepare(&tmp,&dir,&p,&mut flags).unwrap();
+                assert_eq!(flags.len(),1);
+                let mut off=Vec::new();
+                p.disable_menu=true;
+                prepare(&tmp,&dir,&p,&mut off).unwrap();
+                assert!(off.is_empty());
+                assert!(!fs::read_to_string(dir.join("options.txt")).unwrap().contains(FILE));
+            }
+        }
+        let custom = "skin:My existing pack.zip\n";
+        write_atomic(&dir.join("options.txt"),custom.as_bytes()).unwrap();
+        classic(&dir,custom,true).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("options.txt")).unwrap(),custom);
+        fs::remove_dir_all(&tmp).unwrap();
     }
     #[test]fn archive(){
         for n in [1,3,6,13,34,97]{

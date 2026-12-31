@@ -55,14 +55,24 @@ pub fn versions_for(loader: &str, mc: &str, cancel: &Cancel) -> Res<Vec<Version>
                 Err(Error::Http(400 | 404, _)) => return Ok(vec![]),
                 r => r?,
             };
-            Ok(j.as_array().into_iter().flatten().map(|x| {
+            let mut profiles: Vec<Version> = j.as_array().into_iter().flatten().map(|x| {
                 let v = st(&x["loader"], "version").to_string();
                 Version { stable: if loader == "quilt" { !v.contains('-') } else { x["loader"]["stable"] == true }, full: v.clone(), version: v }
-            }).collect())
+            }).collect();
+            if loader == "quilt" { sort_quilt(&mut profiles); }
+            Ok(profiles)
         }
         "forge" | "neoforge" => Ok(catalog(loader, cancel)?.into_iter().rev().filter(|x| x.0 == mc).map(|x| x.1).collect()),
         _ => bail!("Неизвестный загрузчик: {loader}"),
     }
+}
+// Quilt Meta does not guarantee chronological ordering of the returned profiles.
+fn sort_quilt(profiles: &mut [Version]) {
+    profiles.sort_by_cached_key(|v| {
+        let numbers = v.version.split(|ch: char| !ch.is_ascii_digit())
+            .filter_map(|s| s.parse::<u32>().ok()).collect::<Vec<_>>();
+        std::cmp::Reverse((numbers.iter().take(3).copied().collect::<Vec<_>>(),v.stable,numbers))
+    });
 }
 /// Последняя стабильная, а если таких нет — просто последняя.
 pub fn best(list: &[Version]) -> Option<&Version> { list.iter().find(|v| v.stable).or(list.first()) }
@@ -176,6 +186,15 @@ pub fn list_json(loader: &str, mc: &str) -> Res<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quilt_newest_stable() {
+        let mut versions = ["0.24.0","0.9.4","0.30.2","0.31.0-beta.1","0.30.1"].map(|v| Version {
+            version: v.to_string(), full: v.to_string(), stable: !v.contains('-'),
+        });
+        sort_quilt(&mut versions);
+        assert_eq!(best(&versions).unwrap().version,"0.30.2");
+    }
 
     #[test]
     fn neoforge_names() {

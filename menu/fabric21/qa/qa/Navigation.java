@@ -21,13 +21,18 @@ public final class Navigation implements ClientModInitializer {
         if(last!=s){last=s;frames=0;System.out.println("QA screen "+(s==null?"world":s.getClass().getName()));}
         if(++frames<6||mc.getOverlay()!=null)return;
         if(state==0&&s instanceof TitleScreen){
-            if(button(s,"МОИ МИРЫ")!=null){
-                state=6;
-                button(s,"МОИ МИРЫ").onPress();
+            if(button(s,"МОИ МИРЫ")!=null && Files.isRegularFile(Path.of("qa-reload.flag"))){
+                state=11;
+                button(s,"СОЗДАТЬ НОВЫЙ МИР").onPress();
                 return;
             }
             if(button(s,"ИГРАТЬ ПО СЕТИ")==null)throw new AssertionError("Missing server button");
             state=1;button(s,"СОЗДАТЬ НОВЫЙ МИР").onPress();
+        }else if(state==11 && s instanceof CreateWorldScreen){
+            System.out.println("QA create screen with saves passed");state=12;
+            mc.setScreen(new TitleScreen());
+        }else if(state==12 && s instanceof TitleScreen){
+            state=6;button(s,"МОИ МИРЫ").onPress();
         }else if(state==6 && s instanceof SelectWorldScreen && frames>6){
             for(var item:s.children())if(item instanceof WorldListWidget list){
                 for(var entry:list.children())if(entry instanceof WorldListWidget.WorldEntry world){

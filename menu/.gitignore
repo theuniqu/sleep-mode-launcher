@@ -2,6 +2,7 @@
 **/build/
 **/run/
 **/qa-run/
+**/universal-run/
 /*.log
 /21.txt
 /21api.txt

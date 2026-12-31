@@ -31,8 +31,13 @@ if(project.hasProperty('menuSmoke')) {
             def metadata = new File(destinationDir,'fabric.mod.json')
             def data = new groovy.json.JsonSlurper().parse(metadata)
             data.entrypoints = [client:['qa.Navigation']]
+            if(project.hasProperty('universal')) data.remove('mixins')
             metadata.text = groovy.json.JsonOutput.toJson(data)
         }
     }
-    loom.runs.client.runDir 'qa-run'
+    if(project.hasProperty('universal')){
+        loom.runs.client.runDir 'universal-run'
+        loom.runs.client.vmArg "-javaagent:${file('../universal/nightfall-agent.jar').absolutePath}=1.21.1"
+        processResources.inputs.property 'universal', true
+    } else loom.runs.client.runDir 'qa-run'
 }
